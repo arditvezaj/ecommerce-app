@@ -33,9 +33,6 @@ const styles = StyleSheet.create({
     borderRadius: 30,
     backgroundColor: "#fff",
     paddingHorizontal: 20,
-    marginTop: 11,
-    marginHorizontal: 10,
-    marginBottom: 7,
     height: 45,
   },
   input: {

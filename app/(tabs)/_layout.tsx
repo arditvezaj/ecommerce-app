@@ -1,12 +1,10 @@
-import { Tabs } from "expo-router";
-import React from "react";
-import { Platform } from "react-native";
-
 import { HapticTab } from "@/components/HapticTab";
 import TabBarBackground from "@/components/ui/TabBarBackground";
 import { Colors } from "@/constants/Colors";
 import { useColorScheme } from "@/hooks/useColorScheme";
 import { Ionicons } from "@expo/vector-icons";
+import { Tabs } from "expo-router";
+import { Platform, StyleSheet, View } from "react-native";
 
 export default function TabLayout() {
   const colorScheme = useColorScheme();
@@ -22,7 +20,6 @@ export default function TabLayout() {
           ios: {
             position: "absolute",
           },
-          default: {},
         }),
       }}
     >
@@ -33,6 +30,19 @@ export default function TabLayout() {
           tabBarIcon: ({ color }) => (
             <Ionicons size={28} name="home" color={color} />
           ),
+        }}
+      />
+
+      <Tabs.Screen
+        name="cart"
+        options={{
+          title: "Cart",
+          tabBarIcon: ({ color }) => (
+            <View style={styles.tabIcon}>
+              <Ionicons size={26} name="cart" color={color} />
+            </View>
+          ),
+          tabBarLabel: "",
         }}
       />
       <Tabs.Screen
@@ -47,3 +57,23 @@ export default function TabLayout() {
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  tabIcon: {
+    width: 70,
+    height: 70,
+    backgroundColor: "#fff",
+    borderRadius: "50%",
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 35,
+    shadowColor: "#000",
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.25,
+    shadowRadius: 3.84,
+    elevation: 5,
+  },
+});
