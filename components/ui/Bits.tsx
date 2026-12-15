@@ -1,0 +1,286 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
+import type { ComponentProps, ReactNode } from "react";
+import { Pressable, View, type StyleProp, type ViewStyle } from "react-native";
+import { radius, spacing } from "@/constants/theme";
+import { useMoney } from "@/hooks/useStore";
+import { useTheme } from "@/hooks/useTheme";
+import { Text } from "./Text";
+
+type IconName = ComponentProps<typeof Ionicons>["name"];
+
+/** Price with the original price struck through when on sale. */
+export function Price({
+  price,
+  basePrice,
+  size = "md",
+}: {
+  price: number;
+  basePrice?: number;
+  size?: "sm" | "md" | "lg";
+}) {
+  const money = useMoney();
+  const onSale = basePrice !== undefined && basePrice > price;
+  const variant = size === "lg" ? "title" : size === "md" ? "headline" : "callout";
+  return (
+    <View style={{ flexDirection: "row", alignItems: "baseline", gap: spacing.sm, flexWrap: "wrap" }}>
+      <Text variant={variant} tone={onSale ? "sale" : "default"} style={{ fontVariant: ["tabular-nums"] }}>
+        {money(price)}
+      </Text>
+      {onSale ? (
+        <Text variant={size === "lg" ? "callout" : "footnote"} tone="subtle" style={{ textDecorationLine: "line-through" }}>
+          {money(basePrice!)}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+export function Stars({ rating, size = 14 }: { rating: number; size?: number }) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ flexDirection: "row", gap: 1 }} accessibilityLabel={`${rating.toFixed(1)} out of 5 stars`}>
+      {[1, 2, 3, 4, 5].map((star) => (
+        <Ionicons
+          key={star}
+          name={rating >= star ? "star" : rating >= star - 0.5 ? "star-half" : "star-outline"}
+          size={size}
+          color={colors.star}
+        />
+      ))}
+    </View>
+  );
+}
+
+export function Chip({
+  label,
+  selected,
+  onPress,
+  icon,
+}: {
+  label: string;
+  selected?: boolean;
+  onPress?: () => void;
+  icon?: IconName;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: !!selected }}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        flexDirection: "row",
+        alignItems: "center",
+        gap: spacing.xs,
+        height: 36,
+        paddingHorizontal: spacing.lg,
+        borderRadius: radius.full,
+        backgroundColor: selected ? colors.primary : colors.surface,
+        borderWidth: 1,
+        borderColor: selected ? colors.primary : colors.border,
+        opacity: pressed ? 0.75 : 1,
+      })}
+    >
+      {icon ? <Ionicons name={icon} size={15} color={selected ? colors.onPrimary : colors.text} /> : null}
+      <Text variant="footnote" style={{ fontWeight: "600", color: selected ? colors.onPrimary : colors.text }}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+const statusTone: Record<string, "accent" | "warning" | "danger" | "muted" | "success"> = {
+  pending: "warning",
+  processing: "accent",
+  shipped: "accent",
+  delivered: "success",
+  cancelled: "danger",
+  refunded: "muted",
+  approved: "success",
+  rejected: "danger",
+};
+
+export function StatusBadge({ status }: { status: string }) {
+  const { colors } = useTheme();
+  const tone = statusTone[status] ?? "muted";
+  const map = {
+    accent: [colors.accentSoft, colors.accent],
+    warning: [colors.warningSoft, colors.warning],
+    danger: [colors.dangerSoft, colors.danger],
+    success: [colors.accentSoft, colors.success],
+    muted: [colors.surfaceMuted, colors.textMuted],
+  } as const;
+  const [bg, fg] = map[tone];
+  return (
+    <View style={{ alignSelf: "flex-start", paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: radius.full, backgroundColor: bg }}>
+      <Text variant="caption" style={{ color: fg, textTransform: "capitalize", fontWeight: "700" }}>
+        {status}
+      </Text>
+    </View>
+  );
+}
+
+export function QuantityStepper({
+  value,
+  onChange,
+  min = 1,
+  max = 99,
+  disabled,
+}: {
+  value: number;
+  onChange: (value: number) => void;
+  min?: number;
+  max?: number;
+  disabled?: boolean;
+}) {
+  const { colors } = useTheme();
+  const button = (icon: IconName, label: string, next: number, enabled: boolean) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      disabled={!enabled || disabled}
+      hitSlop={6}
+      onPress={() => onChange(next)}
+      style={({ pressed }) => ({
+        width: 32,
+        height: 32,
+        alignItems: "center",
+        justifyContent: "center",
+        opacity: !enabled || disabled ? 0.3 : pressed ? 0.5 : 1,
+      })}
+    >
+      <Ionicons name={icon} size={16} color={colors.text} />
+    </Pressable>
+  );
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        borderRadius: radius.full,
+        borderWidth: 1,
+        borderColor: colors.border,
+        backgroundColor: colors.surface,
+      }}
+    >
+      {button("remove", "Decrease quantity", value - 1, value > min)}
+      <Text variant="callout" style={{ minWidth: 24, textAlign: "center", fontVariant: ["tabular-nums"] }}>
+        {value}
+      </Text>
+      {button("add", "Increase quantity", value + 1, value < max)}
+    </View>
+  );
+}
+
+/** Grouped container for list rows, settings-style. */
+export function Section({ title, children, style, footer }: { title?: string; children: ReactNode; style?: StyleProp<ViewStyle>; footer?: string }) {
+  const { colors } = useTheme();
+  return (
+    <View style={[{ gap: spacing.sm }, style]}>
+      {title ? (
+        <Text variant="overline" tone="muted" style={{ paddingHorizontal: spacing.xs }}>
+          {title}
+        </Text>
+      ) : null}
+      <View style={{ backgroundColor: colors.surface, borderRadius: radius.lg, borderCurve: "continuous", overflow: "hidden" }}>
+        {children}
+      </View>
+      {footer ? (
+        <Text variant="footnote" tone="subtle" style={{ paddingHorizontal: spacing.xs }}>
+          {footer}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+export function Row({
+  icon,
+  title,
+  subtitle,
+  value,
+  onPress,
+  destructive,
+  trailing,
+  first,
+}: {
+  icon?: IconName;
+  title: string;
+  subtitle?: string;
+  value?: string;
+  onPress?: () => void;
+  destructive?: boolean;
+  trailing?: ReactNode;
+  first?: boolean;
+}) {
+  const { colors } = useTheme();
+  const tint = destructive ? colors.danger : colors.text;
+  return (
+    <Pressable
+      accessibilityRole={onPress ? "button" : undefined}
+      disabled={!onPress}
+      onPress={onPress}
+      style={({ pressed }) => ({ backgroundColor: pressed ? colors.overlay : "transparent" })}
+    >
+      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md, paddingHorizontal: spacing.lg, minHeight: 54 }}>
+        {icon ? <Ionicons name={icon} size={20} color={tint} /> : null}
+        <View
+          style={{
+            flex: 1,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: spacing.sm,
+            alignSelf: "stretch",
+            paddingVertical: spacing.md,
+            borderTopWidth: first ? 0 : 0.5,
+            borderTopColor: colors.border,
+          }}
+        >
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text variant="body" style={{ color: tint }}>
+              {title}
+            </Text>
+            {subtitle ? (
+              <Text variant="footnote" tone="muted">
+                {subtitle}
+              </Text>
+            ) : null}
+          </View>
+          {value ? (
+            <Text variant="subhead" tone="muted">
+              {value}
+            </Text>
+          ) : null}
+          {trailing}
+          {onPress && !destructive ? <Ionicons name="chevron-forward" size={16} color={colors.textSubtle} /> : null}
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
+/** Count bubble for tab icons and rows. */
+export function CountBadge({ count }: { count: number }) {
+  const { colors } = useTheme();
+  if (count <= 0) return null;
+  return (
+    <View style={{ minWidth: 20, height: 20, paddingHorizontal: 6, borderRadius: radius.full, backgroundColor: colors.sale, alignItems: "center", justifyContent: "center" }}>
+      <Text variant="caption" style={{ color: "#FFFFFF", fontWeight: "700" }}>
+        {count > 99 ? "99+" : count}
+      </Text>
+    </View>
+  );
+}
+
+export function SummaryLine({ label, value, strong, tone }: { label: string; value: string; strong?: boolean; tone?: "accent" | "success" }) {
+  return (
+    <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" }}>
+      <Text variant={strong ? "headline" : "subhead"} tone={strong ? "default" : "muted"}>
+        {label}
+      </Text>
+      <Text variant={strong ? "title" : "callout"} tone={tone ?? "default"} style={{ fontVariant: ["tabular-nums"] }}>
+        {value}
+      </Text>
+    </View>
+  );
+}
