@@ -1,12 +1,13 @@
 import { useMutation } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Alert, KeyboardAvoidingView, Platform, ScrollView } from "react-native";
+import { Alert, ScrollView } from "react-native";
 
 import { Button } from "@/components/ui/Button";
 import { InlineNotice } from "@/components/ui/States";
 import { Text } from "@/components/ui/Text";
 import { TextField } from "@/components/ui/TextField";
+import { KeyboardAvoider, keyboardScrollProps } from "@/components/ui/KeyboardAvoider";
 import { screenPadding, spacing } from "@/constants/theme";
 import { useBottomPadding } from "@/hooks/useBottomPadding";
 import { errorMessage } from "@/lib/api/client";
@@ -38,8 +39,8 @@ export default function ChangePasswordScreen() {
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScrollView contentContainerStyle={{ padding: screenPadding, gap: spacing.lg, paddingBottom: bottomPadding }} keyboardShouldPersistTaps="handled">
+    <KeyboardAvoider>
+      <ScrollView contentContainerStyle={{ padding: screenPadding, gap: spacing.lg, paddingBottom: bottomPadding }} {...keyboardScrollProps}>
         <Text tone="muted">{t("account.passwordIntro")}</Text>
         <TextField label={t("account.currentPassword")} password value={current} onChangeText={setCurrent} autoComplete="current-password" textContentType="password" />
         <TextField label={t("account.newPassword")} password value={next} onChangeText={setNext} autoComplete="new-password" textContentType="newPassword" error={touched ? errors.next : null} hint={t("account.minLength")} />
@@ -58,6 +59,6 @@ export default function ChangePasswordScreen() {
           style={{ marginTop: spacing.sm }}
         />
       </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardAvoider>
   );
 }

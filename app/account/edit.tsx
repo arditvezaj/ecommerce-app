@@ -3,7 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
+import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, View } from "react-native";
 
 import { AvatarCropper, type CroppedImage } from "@/components/AvatarCropper";
 import { Button } from "@/components/ui/Button";
@@ -11,6 +11,7 @@ import { RemoteImage } from "@/components/ui/RemoteImage";
 import { InlineNotice } from "@/components/ui/States";
 import { Text } from "@/components/ui/Text";
 import { TextField } from "@/components/ui/TextField";
+import { KeyboardAvoider, keyboardScrollProps } from "@/components/ui/KeyboardAvoider";
 import { radius, screenPadding, spacing } from "@/constants/theme";
 import { useBottomPadding } from "@/hooks/useBottomPadding";
 import { useTheme } from "@/hooks/useTheme";
@@ -81,8 +82,8 @@ export default function EditProfileScreen() {
   const changed = name.trim() !== customer?.name || phone.trim() !== (customer?.phone ?? "");
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScrollView contentContainerStyle={{ padding: screenPadding, gap: spacing.xl, paddingBottom: bottomPadding }} keyboardShouldPersistTaps="handled">
+    <KeyboardAvoider>
+      <ScrollView contentContainerStyle={{ padding: screenPadding, gap: spacing.xl, paddingBottom: bottomPadding }} {...keyboardScrollProps}>
         <Pressable accessibilityRole="button" accessibilityLabel={t("account.changePhotoLabel")} onPress={pickAvatar} disabled={picking || upload.isPending} style={({ pressed }) => ({ alignSelf: "center", alignItems: "center", gap: spacing.sm, opacity: pressed ? 0.6 : 1 })}>
           <View>
             <RemoteImage uri={preview ?? customer?.avatarUrl} alt={t("nav.profilePhoto")} style={{ width: 96, height: 96, borderRadius: radius.full }} iconSize={30} />
@@ -103,6 +104,6 @@ export default function EditProfileScreen() {
         <Button title={t("common.saveChanges")} size="lg" fullWidth disabled={!changed || !name.trim()} loading={save.isPending} onPress={() => save.mutate()} />
       </ScrollView>
       <AvatarCropper source={cropSource} onCancel={() => setCropSource(null)} onDone={onCropped} />
-    </KeyboardAvoidingView>
+    </KeyboardAvoider>
   );
 }

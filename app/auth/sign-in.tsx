@@ -1,11 +1,12 @@
 import { router } from "expo-router";
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
+import { ScrollView, View } from "react-native";
 
 import { Button } from "@/components/ui/Button";
 import { InlineNotice } from "@/components/ui/States";
 import { Text } from "@/components/ui/Text";
 import { TextField } from "@/components/ui/TextField";
+import { KeyboardAvoider, keyboardScrollProps } from "@/components/ui/KeyboardAvoider";
 import { screenPadding, spacing } from "@/constants/theme";
 import { useBottomPadding } from "@/hooks/useBottomPadding";
 import { errorMessage } from "@/lib/api/client";
@@ -36,8 +37,8 @@ export default function SignInScreen() {
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScrollView contentContainerStyle={{ padding: screenPadding, paddingTop: spacing.xl, gap: spacing.xl, paddingBottom: bottomPadding }} keyboardShouldPersistTaps="handled">
+    <KeyboardAvoider>
+      <ScrollView contentContainerStyle={{ padding: screenPadding, paddingTop: spacing.xl, gap: spacing.xl, paddingBottom: bottomPadding }} {...keyboardScrollProps}>
         <View style={{ gap: spacing.xs }}>
           <Text variant="display">{t("auth.welcomeBack")}</Text>
           <Text tone="muted">{t("auth.signInSubtitle")}</Text>
@@ -79,6 +80,6 @@ export default function SignInScreen() {
           <Button title={t("auth.createAnAccount")} variant="ghost" onPress={() => router.replace("/auth/sign-up")} />
         </View>
       </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardAvoider>
   );
 }

@@ -1,12 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, Switch, View } from "react-native";
+import { ScrollView, Switch, View } from "react-native";
 
 import { Button } from "@/components/ui/Button";
 import { ErrorState, InlineNotice, LoadingState } from "@/components/ui/States";
 import { Text } from "@/components/ui/Text";
 import { TextField } from "@/components/ui/TextField";
+import { KeyboardAvoider, keyboardScrollProps } from "@/components/ui/KeyboardAvoider";
 import { screenPadding, spacing } from "@/constants/theme";
 import { useBottomPadding } from "@/hooks/useBottomPadding";
 import { useTheme } from "@/hooks/useTheme";
@@ -84,9 +85,9 @@ function AddressForm({ existing }: { existing?: Address }) {
   const valid = form.name.trim() && form.line1.trim() && form.city.trim() && form.country.trim().length >= 2;
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+    <KeyboardAvoider>
       <Stack.Screen options={{ title: id ? t("addresses.editTitle") : t("addresses.newTitle") }} />
-      <ScrollView contentContainerStyle={{ padding: screenPadding, gap: spacing.lg, paddingBottom: bottomPadding }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ padding: screenPadding, gap: spacing.lg, paddingBottom: bottomPadding }} {...keyboardScrollProps}>
         <TextField label={t("addresses.label")} placeholder={t("addresses.labelPlaceholder")} value={form.label} onChangeText={set("label")} maxLength={60} />
         <TextField label={t("addresses.fullName")} value={form.name} onChangeText={set("name")} autoComplete="name" textContentType="name" error={required("name")} maxLength={120} />
         <TextField label={t("addresses.phoneOptional")} value={form.phone} onChangeText={set("phone")} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" maxLength={40} />
@@ -121,6 +122,6 @@ function AddressForm({ existing }: { existing?: Address }) {
           }}
         />
       </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardAvoider>
   );
 }

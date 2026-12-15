@@ -1,12 +1,13 @@
 import { useMutation } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
+import { Alert, ScrollView, View } from "react-native";
 
 import { Button } from "@/components/ui/Button";
 import { InlineNotice } from "@/components/ui/States";
 import { Text } from "@/components/ui/Text";
 import { TextField } from "@/components/ui/TextField";
+import { KeyboardAvoider, keyboardScrollProps } from "@/components/ui/KeyboardAvoider";
 import { screenPadding, spacing } from "@/constants/theme";
 import { useBottomPadding } from "@/hooks/useBottomPadding";
 import { errorMessage } from "@/lib/api/client";
@@ -36,8 +37,8 @@ export default function DeleteAccountScreen() {
     ]);
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScrollView contentContainerStyle={{ padding: screenPadding, gap: spacing.lg, paddingBottom: bottomPadding }} keyboardShouldPersistTaps="handled">
+    <KeyboardAvoider>
+      <ScrollView contentContainerStyle={{ padding: screenPadding, gap: spacing.lg, paddingBottom: bottomPadding }} {...keyboardScrollProps}>
         <View style={{ gap: spacing.sm }}>
           <Text variant="title">{t("account.deleteTitle")}</Text>
           <Text tone="muted">{t("account.deleteRemoves")}</Text>
@@ -48,6 +49,6 @@ export default function DeleteAccountScreen() {
         {remove.error ? <InlineNotice message={errorMessage(remove.error)} /> : null}
         <Button title={t("account.deleteMyAccount")} variant="danger" size="lg" fullWidth disabled={!password} loading={remove.isPending} onPress={confirm} />
       </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardAvoider>
   );
 }

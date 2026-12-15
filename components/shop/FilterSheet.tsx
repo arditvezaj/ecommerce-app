@@ -1,12 +1,13 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState, type ComponentProps, type ReactNode } from "react";
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Switch, TextInput, View } from "react-native";
+import { Modal, Platform, Pressable, ScrollView, Switch, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Chip } from "@/components/ui/Bits";
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
+import { KeyboardAvoider, keyboardScrollProps } from "@/components/ui/KeyboardAvoider";
 import { radius, screenPadding, shadows, spacing, typography } from "@/constants/theme";
 import { useStoreConfig } from "@/hooks/useStore";
 import { useTheme } from "@/hooks/useTheme";
@@ -120,8 +121,8 @@ function SheetBody({
         </Pressable>
       </View>
 
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <ScrollView contentContainerStyle={{ padding: screenPadding, gap: spacing.xl, paddingBottom: spacing.xxl }} keyboardShouldPersistTaps="handled">
+      <KeyboardAvoider>
+        <ScrollView contentContainerStyle={{ padding: screenPadding, gap: spacing.xl, paddingBottom: spacing.xxl }} {...keyboardScrollProps}>
           <FilterSection title={t("shop.sortBy")}>
             <View style={{ borderRadius: radius.lg, backgroundColor: colors.surface, overflow: "hidden" }}>
               {SORTS.map((option, index) => (
@@ -242,7 +243,7 @@ function SheetBody({
             onPress={() => onApply(draft)}
           />
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardAvoider>
     </View>
   );
 }

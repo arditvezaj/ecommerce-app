@@ -2,7 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState, type ReactNode } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { SummaryLine } from "@/components/ui/Bits";
@@ -11,6 +11,7 @@ import { RemoteImage } from "@/components/ui/RemoteImage";
 import { EmptyState, ErrorState, InlineNotice, LoadingState } from "@/components/ui/States";
 import { Text } from "@/components/ui/Text";
 import { TextField } from "@/components/ui/TextField";
+import { KeyboardAvoider, keyboardScrollProps } from "@/components/ui/KeyboardAvoider";
 import { radius, screenPadding, shadows, spacing } from "@/constants/theme";
 import { useMoney, useStoreConfig } from "@/hooks/useStore";
 import { useTheme } from "@/hooks/useTheme";
@@ -24,6 +25,8 @@ export default function CheckoutScreen() {
   const { colors } = useTheme();
   const t = useT();
   const insets = useSafeAreaInsets();
+  // Measured height of the floating totals panel; the list keeps that much room so the last items stay visible.
+  const [panelHeight, setPanelHeight] = useState(260);
   const money = useMoney();
   const queryClient = useQueryClient();
   const config = useStoreConfig();
@@ -87,8 +90,8 @@ export default function CheckoutScreen() {
   const ready = Boolean(addressId && shippingId && paymentId && summary && summary.itemCount > 0 && !couponError && !summary.shippingError);
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={90}>
-      <ScrollView contentContainerStyle={{ padding: screenPadding, gap: spacing.xl, paddingBottom: 180 + insets.bottom }} keyboardShouldPersistTaps="handled">
+    <KeyboardAvoider>
+      <ScrollView contentContainerStyle={{ padding: screenPadding, gap: spacing.xl, paddingBottom: panelHeight + spacing.xl }} {...keyboardScrollProps}>
         {/* Address */}
         <Group title={t("checkout.shippingAddress")} action={addresses.data.length ? { label: t("checkout.manage"), onPress: () => router.push("/addresses") } : undefined}>
           {addresses.data.length === 0 ? (
@@ -194,7 +197,9 @@ export default function CheckoutScreen() {
       </ScrollView>
 
       {/* Totals + place order */}
-      <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: screenPadding, paddingBottom: insets.bottom + spacing.md, gap: spacing.xs, backgroundColor: colors.surface, boxShadow: shadows.bar, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl }}>
+      <View
+        onLayout={(event) => setPanelHeight(event.nativeEvent.layout.height)}
+        style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: screenPadding, paddingBottom: insets.bottom + spacing.md, gap: spacing.xs, backgroundColor: colors.surface, boxShadow: shadows.bar, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl }}>
         {summary ? (
           <>
             <SummaryLine label={t("common.subtotal")} value={money(summary.subtotal)} />
@@ -214,7 +219,7 @@ export default function CheckoutScreen() {
         ) : null}
         <Button title={t("checkout.placeOrder")} size="lg" fullWidth disabled={!ready} loading={placeOrder.isPending} onPress={() => placeOrder.mutate()} style={{ marginTop: spacing.sm }} />
       </View>
-    </KeyboardAvoidingView>
+    </KeyboardAvoider>
   );
 }
 
