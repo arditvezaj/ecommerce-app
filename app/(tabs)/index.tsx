@@ -45,7 +45,8 @@ export default function HomeScreen() {
   };
 
   const cardWidth = Math.min(200, (width - screenPadding * 2 - spacing.md) / 2.2);
-  const gridWidth = (width - screenPadding * 2 - spacing.md) / 2;
+  // Floored: two fractional widths plus the gap can round past the row width and wrap to one column.
+  const gridWidth = Math.floor((width - screenPadding * 2 - spacing.md) / 2);
   const firstName = customer?.name.split(" ")[0];
   const featuredItems = featured.data?.data ?? [];
 

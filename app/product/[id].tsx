@@ -114,22 +114,39 @@ function ProductView({ product }: { product: ProductDetail }) {
     else router.push({ pathname: "/product/[id]/write-review", params: { id: product.id, name: product.name } });
   };
 
+  const backButton = (
+    <IconButton
+      icon={Platform.OS === "ios" ? "chevron-back" : "arrow-back"}
+      label={t("common.back")}
+      glass
+      onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
+    />
+  );
+  const heartButton = (
+    <IconButton
+      icon={saved ? "heart" : "heart-outline"}
+      label={saved ? t("product.removeFromWishlist") : t("product.saveToWishlist")}
+      color={saved ? colors.sale : colors.text}
+      glass
+      onPress={() => wishlist.toggle(product.id)}
+    />
+  );
+
   return (
     <View style={{ flex: 1 }}>
       <Stack.Screen
         options={{
-          headerRight: () => (
-            <IconButton
-              icon={saved ? "heart" : "heart-outline"}
-              label={saved ? t("product.removeFromWishlist") : t("product.saveToWishlist")}
-              color={saved ? colors.sale : colors.text}
-              glass
-              onPress={() => wishlist.toggle(product.id)}
-            />
-          ),
+          // Own round glass buttons over the photo. On iOS 26 the system's shared header glass
+          // isn't a true circle, so it's hidden and the buttons draw their own.
+          headerBackVisible: false,
+          headerLeft: () => backButton,
+          headerRight: () => heartButton,
+          unstable_headerLeftItems: () => [{ type: "custom", element: backButton, hidesSharedBackground: true }],
+          unstable_headerRightItems: () => [{ type: "custom", element: heartButton, hidesSharedBackground: true }],
         }}
       />
-      <ScrollView contentContainerStyle={{ paddingBottom: 120 + insets.bottom }}>
+      {/* "never": the gallery runs up under the transparent header instead of being inset below it. */}
+      <ScrollView contentInsetAdjustmentBehavior="never" contentContainerStyle={{ paddingBottom: 120 + insets.bottom }}>
         {/* Gallery */}
         <View>
           <ScrollView

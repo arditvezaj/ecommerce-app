@@ -78,8 +78,8 @@ export const radius = {
 
 /** Text ramp modelled on the platform text styles. Colors are applied by <Text>. */
 export const typography = {
-  display: { fontSize: 30, lineHeight: 36, fontWeight: "700", letterSpacing: -0.5 },
-  title: { fontSize: 22, lineHeight: 28, fontWeight: "700", letterSpacing: -0.3 },
+  display: { fontSize: 26, lineHeight: 32, fontWeight: "700", letterSpacing: -0.4 },
+  title: { fontSize: 20, lineHeight: 25, fontWeight: "700", letterSpacing: -0.3 },
   headline: { fontSize: 17, lineHeight: 22, fontWeight: "600" },
   body: { fontSize: 16, lineHeight: 22, fontWeight: "400" },
   callout: { fontSize: 15, lineHeight: 20, fontWeight: "500" },

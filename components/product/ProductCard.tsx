@@ -45,7 +45,7 @@ export const ProductCard = memo(function ProductCard({ product, style, width }: 
         <RemoteImage
           uri={product.thumbnailUrl}
           alt={product.images[0]?.alt || product.name}
-          style={{ width: "100%", aspectRatio: 4 / 5, borderRadius: radius.lg, borderCurve: "continuous" }}
+          style={{ width: "100%", aspectRatio: 1, borderRadius: radius.lg, borderCurve: "continuous" }}
         />
         <WishlistHeart productId={product.id} />
         {discount > 0 ? (

@@ -113,7 +113,7 @@ function Navigation() {
             };
           }}
         />
-        <Stack.Screen name="product/[id]" options={{ title: "", headerTransparent: true }} />
+        <Stack.Screen name="product/[id]" options={{ title: "", headerTransparent: true, headerStyle: { backgroundColor: "transparent" } }} />
         <Stack.Screen name="product/[id]/reviews" options={{ title: t("nav.reviews") }} />
         <Stack.Screen name="product/[id]/write-review" options={{ title: t("nav.writeReview"), presentation: "modal" }} />
         <Stack.Screen name="checkout" options={{ title: t("nav.checkout") }} />

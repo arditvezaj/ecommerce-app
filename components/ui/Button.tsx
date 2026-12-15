@@ -1,6 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ComponentProps } from "react";
 import { BlurView } from "expo-blur";
+import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from "expo-glass-effect";
 import { ActivityIndicator, Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { radius, spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/useTheme";
@@ -96,15 +97,16 @@ export interface IconButtonProps {
   size?: number;
   filled?: boolean;
   /**
-   * Frosted-glass background. In iOS 26+ native headers the system already
-   * draws a glass bubble around header items, so none is added there.
+   * Round glass background: real Liquid Glass on iOS 26+, a frosted blur elsewhere. In an
+   * iOS 26+ native header, hide the system's shared item background (`hidesSharedBackground`)
+   * so only this circle shows.
    */
   glass?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
-/** iOS 26+ wraps native header items in its own liquid-glass background. */
-export const hasNativeHeaderGlass = Platform.OS === "ios" && parseInt(String(Platform.Version), 10) >= 26;
+/** Real Liquid Glass on iOS 26+; elsewhere a frosted blur stands in. */
+const liquidGlass = Platform.OS === "ios" && isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
 
 /** Round icon-only control with a required accessibility label. */
 export function IconButton({ icon, label, onPress, color, size = 20, filled, glass, style }: IconButtonProps) {
@@ -119,7 +121,14 @@ export function IconButton({ icon, label, onPress, color, size = 20, filled, gla
         onPress={onPress}
         style={({ pressed }) => [{ width: dims, height: dims, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 }, style]}
       >
-        {hasNativeHeaderGlass ? null : (
+        {liquidGlass ? (
+          <GlassView
+            glassEffectStyle="regular"
+            isInteractive
+            colorScheme={scheme === "dark" ? "dark" : "light"}
+            style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, borderRadius: radius.full }}
+          />
+        ) : (
           <BlurView
             intensity={60}
             tint={scheme === "dark" ? "systemThinMaterialDark" : "systemThinMaterialLight"}

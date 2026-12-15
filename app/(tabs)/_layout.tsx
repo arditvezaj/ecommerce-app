@@ -1,11 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
 import { NativeTabs } from "expo-router/native-tabs";
 import { Platform } from "react-native";
 
 import { useTheme } from "@/hooks/useTheme";
-import { api, queryKeys } from "@/lib/api/store";
 import { useT } from "@/lib/i18n";
-import { useAuth } from "@/providers/AuthProvider";
 import { useCart } from "@/providers/CartProvider";
 
 /**
@@ -15,7 +12,7 @@ import { useCart } from "@/providers/CartProvider";
  *   pill while you scroll down and comes back when you scroll up. Older iOS gets a
  *   translucent blurred bar.
  * - Icon-only tabs (labels stay as accessibility labels), outlined icons that fill in
- *   when selected, and badges for the cart and unread notifications.
+ *   when selected, and a badge on the cart when it has items.
  * - Android: Material 3 bottom bar with the same icon-only look.
  *
  * Native tabs don't draw headers; the tab screens' titles come from the root stack
@@ -25,14 +22,6 @@ export default function TabLayout() {
   const { colors } = useTheme();
   const t = useT();
   const { itemCount } = useCart();
-  const { status } = useAuth();
-  const unread = useQuery({
-    queryKey: queryKeys.unreadCount,
-    queryFn: api.notifications.unreadCount,
-    enabled: status === "signedIn",
-    refetchInterval: 60_000,
-  });
-  const unreadCount = unread.data?.unreadCount ?? 0;
   const badge = (count: number) => (count > 99 ? "99+" : String(count));
 
   return (
@@ -64,13 +53,13 @@ export default function TabLayout() {
       <NativeTabs.Trigger name="cart">
         <NativeTabs.Trigger.Icon sf={{ default: "bag", selected: "bag.fill" }} md="shopping_bag" />
         <NativeTabs.Trigger.Label hidden>{t("nav.cart")}</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Badge hidden={itemCount === 0}>{badge(itemCount)}</NativeTabs.Trigger.Badge>
+        {/* Rendered only with items: Badge ignores `hidden` when it has text, so "0" would still show. */}
+        {itemCount > 0 ? <NativeTabs.Trigger.Badge>{badge(itemCount)}</NativeTabs.Trigger.Badge> : null}
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="account">
         <NativeTabs.Trigger.Icon sf={{ default: "person.crop.circle", selected: "person.crop.circle.fill" }} md="account_circle" />
         <NativeTabs.Trigger.Label hidden>{t("nav.account")}</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Badge hidden={unreadCount === 0}>{badge(unreadCount)}</NativeTabs.Trigger.Badge>
       </NativeTabs.Trigger>
     </NativeTabs>
   );
