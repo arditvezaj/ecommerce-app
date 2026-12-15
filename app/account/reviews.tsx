@@ -1,0 +1,56 @@
+import { useQuery } from "@tanstack/react-query";
+import { router } from "expo-router";
+import { FlatList, Pressable, RefreshControl, View } from "react-native";
+
+import { StatusBadge, Stars } from "@/components/ui/Bits";
+import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
+import { Text } from "@/components/ui/Text";
+import { radius, screenPadding, spacing } from "@/constants/theme";
+import { useBottomPadding } from "@/hooks/useBottomPadding";
+import { formatDate } from "@/hooks/useStore";
+import { useTheme } from "@/hooks/useTheme";
+import { api, queryKeys } from "@/lib/api/store";
+
+export default function MyReviewsScreen() {
+  const bottomPadding = useBottomPadding();
+  const { colors } = useTheme();
+  const reviews = useQuery({ queryKey: queryKeys.myReviews, queryFn: () => api.reviews.mine() });
+
+  if (reviews.data === undefined) {
+    return reviews.error ? <ErrorState error={reviews.error} onRetry={() => reviews.refetch()} /> : <LoadingState />;
+  }
+
+  return (
+    <FlatList
+      data={reviews.data.data}
+      keyExtractor={(item) => item.id}
+      contentContainerStyle={{ padding: screenPadding, gap: spacing.md, flexGrow: 1, paddingBottom: bottomPadding }}
+      refreshControl={<RefreshControl refreshing={reviews.isRefetching} onRefresh={() => void reviews.refetch()} tintColor={colors.textMuted} />}
+      renderItem={({ item }) => (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push({ pathname: "/product/[id]", params: { id: item.productId } })}
+          style={{ gap: spacing.sm, padding: spacing.lg, borderRadius: radius.lg, backgroundColor: colors.surface }}
+        >
+          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
+            <Text variant="headline" numberOfLines={1} style={{ flex: 1 }}>
+              {item.productName ?? "Product"}
+            </Text>
+            <StatusBadge status={item.status} />
+          </View>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
+            <Stars rating={item.rating} size={13} />
+            <Text variant="caption" tone="subtle">
+              {formatDate(item.createdAt)}
+            </Text>
+          </View>
+          {item.title ? <Text variant="callout">{item.title}</Text> : null}
+          <Text variant="subhead" tone="muted" numberOfLines={4}>
+            {item.comment}
+          </Text>
+        </Pressable>
+      )}
+      ListEmptyComponent={<EmptyState icon="star-outline" title="No reviews yet" message="Reviews you write appear here, with their approval status." />}
+    />
+  );
+}
