@@ -1,6 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { Alert, FlatList, Pressable, RefreshControl, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 import { QuantityStepper, SummaryLine } from "@/components/ui/Bits";
 import { Button } from "@/components/ui/Button";
@@ -12,6 +13,7 @@ import { useMoney, useStoreConfig } from "@/hooks/useStore";
 import { useTheme } from "@/hooks/useTheme";
 import { errorMessage } from "@/lib/api/client";
 import type { CartLine } from "@/lib/api/types";
+import { useT } from "@/lib/i18n";
 import { useAuth } from "@/providers/AuthProvider";
 import { useCart } from "@/providers/CartProvider";
 
@@ -21,12 +23,13 @@ export default function CartScreen() {
   const cart = useCart();
   const { status } = useAuth();
   const config = useStoreConfig();
+  const t = useT();
 
   const run = async (action: () => Promise<void>) => {
     try {
       await action();
     } catch (error) {
-      Alert.alert("Cart", errorMessage(error));
+      Alert.alert(t("nav.cart"), errorMessage(error));
     }
   };
 
@@ -51,18 +54,20 @@ export default function CartScreen() {
       <FlatList
         data={cart.lines}
         keyExtractor={(item) => item.id}
+        // The summary panel below handles the tab bar inset, so the list doesn't need it too.
+        contentInsetAdjustmentBehavior={summary && cart.lines.length > 0 ? "never" : "automatic"}
         contentContainerStyle={{ padding: screenPadding, gap: spacing.md, flexGrow: 1, paddingBottom: spacing.xl }}
         refreshControl={<RefreshControl refreshing={false} onRefresh={cart.refetch} tintColor={colors.textMuted} />}
         ListHeaderComponent={
           cart.lines.length > 0 ? (
             <View style={{ gap: spacing.sm }}>
               {status !== "signedIn" ? (
-                <InlineNotice tone="accent" message="Sign in to check out and sync your cart." actionLabel="Sign in" onPress={() => router.push("/auth/sign-in")} />
+                <InlineNotice tone="accent" message={t("cart.signInNotice")} actionLabel={t("common.signIn")} onPress={() => router.push("/auth/sign-in")} />
               ) : null}
               {toFree !== null && toFree > 0 ? (
-                <InlineNotice tone="accent" message={`Add ${money(toFree)} more for free shipping.`} />
+                <InlineNotice tone="accent" message={t("cart.freeShippingNotice", { amount: money(toFree) })} />
               ) : null}
-              {hasUnavailable ? <InlineNotice tone="warning" message="Some items are unavailable and won't be included at checkout." /> : null}
+              {hasUnavailable ? <InlineNotice tone="warning" message={t("cart.unavailableNotice")} /> : null}
             </View>
           ) : undefined
         }
@@ -77,9 +82,9 @@ export default function CartScreen() {
         ListEmptyComponent={
           <EmptyState
             icon="bag-outline"
-            title="Your cart is empty"
-            message="Items you add will appear here."
-            action={<Button title="Start shopping" variant="outline" size="sm" onPress={() => router.navigate("/search")} />}
+            title={t("cart.emptyTitle")}
+            message={t("cart.emptyMessage")}
+            action={<Button title={t("cart.startShopping")} variant="outline" size="sm" onPress={() => router.navigate("/search")} />}
           />
         }
       />
@@ -95,19 +100,22 @@ export default function CartScreen() {
             boxShadow: shadows.bar,
           }}
         >
-          <SummaryLine label={`Subtotal (${summary.itemCount} ${summary.itemCount === 1 ? "item" : "items"})`} value={money(summary.subtotal)} />
-          {cart.mode === "server" && summary.taxTotal > 0 ? <SummaryLine label="Tax" value={money(summary.taxTotal)} /> : null}
-          <Text variant="footnote" tone="subtle">
-            Shipping and discounts are calculated at checkout.
-          </Text>
-          <Button
-            title={status === "signedIn" ? "Checkout" : "Sign in to checkout"}
-            size="lg"
-            fullWidth
-            disabled={summary.itemCount === 0}
-            onPress={checkout}
-            style={{ marginTop: spacing.xs }}
-          />
+          {/* Pads above the floating glass tab bar on iOS (its height is part of the bottom safe area). */}
+          <SafeAreaView edges={["bottom"]} style={{ gap: spacing.sm }}>
+            <SummaryLine label={t.plural("cart.subtotalItems", summary.itemCount)} value={money(summary.subtotal)} />
+            {cart.mode === "server" && summary.taxTotal > 0 ? <SummaryLine label={t("common.tax")} value={money(summary.taxTotal)} /> : null}
+            <Text variant="footnote" tone="subtle">
+              {t("cart.calculatedAtCheckout")}
+            </Text>
+            <Button
+              title={status === "signedIn" ? t("nav.checkout") : t("cart.signInToCheckout")}
+              size="lg"
+              fullWidth
+              disabled={summary.itemCount === 0}
+              onPress={checkout}
+              style={{ marginTop: spacing.xs }}
+            />
+          </SafeAreaView>
         </View>
       ) : null}
     </View>
@@ -127,6 +135,7 @@ function CartRow({
 }) {
   const { colors } = useTheme();
   const money = useMoney();
+  const t = useT();
   return (
     <Pressable
       onPress={() => router.push({ pathname: "/product/[id]", params: { id: line.productId } })}
@@ -153,7 +162,7 @@ function CartRow({
               </Text>
             ) : null}
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${line.name}`} hitSlop={10} onPress={onRemove}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t("cart.removeItem", { name: line.name })} hitSlop={10} onPress={onRemove}>
             <Ionicons name="close" size={20} color={colors.textSubtle} />
           </Pressable>
         </View>

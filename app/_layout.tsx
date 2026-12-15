@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import * as Notifications from "expo-notifications";
 import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
+import { getFocusedRouteNameFromRoute } from "expo-router/react-navigation";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { Platform } from "react-native";
@@ -9,11 +10,15 @@ import "react-native-reanimated";
 
 import { useTheme } from "@/hooks/useTheme";
 import { ApiError } from "@/lib/api/client";
+import { appearance } from "@/lib/appearance";
+import { I18nProvider, useT } from "@/lib/i18n";
 import { orderIdFromNotification } from "@/lib/push";
 import { AuthProvider, useAuth } from "@/providers/AuthProvider";
 import { CartProvider } from "@/providers/CartProvider";
 
 void SplashScreen.preventAutoHideAsync();
+// Restore the saved Light/Dark choice while the splash screen is still up.
+void appearance.load();
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -28,11 +33,13 @@ const queryClient = new QueryClient({
 export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <CartProvider>
-          <Navigation />
-        </CartProvider>
-      </AuthProvider>
+      <I18nProvider>
+        <AuthProvider>
+          <CartProvider>
+            <Navigation />
+          </CartProvider>
+        </AuthProvider>
+      </I18nProvider>
     </QueryClientProvider>
   );
 }
@@ -40,6 +47,7 @@ export default function RootLayout() {
 function Navigation() {
   const { colors, scheme } = useTheme();
   const { status } = useAuth();
+  const t = useT();
 
   // Keep the splash up until the stored session has been checked, so the
   // account screen never flashes "signed out" on launch.
@@ -71,6 +79,14 @@ function Navigation() {
     },
   };
 
+  // Native tabs draw no headers, so the tab screens' titles live on the root stack.
+  const tabTitles: Record<string, string> = {
+    search: t("nav.shop"),
+    wishlist: t("nav.wishlist"),
+    cart: t("nav.cart"),
+    account: t("nav.account"),
+  };
+
   if (status === "loading") return null;
 
   return (
@@ -85,23 +101,34 @@ function Navigation() {
           contentStyle: { backgroundColor: colors.background },
         }}
       >
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen
+          name="(tabs)"
+          options={({ route }) => {
+            const tab = getFocusedRouteNameFromRoute(route) ?? "index";
+            return {
+              headerShown: tab !== "index",
+              title: tabTitles[tab] ?? "",
+              headerTitleAlign: "left",
+              headerTitleStyle: { fontWeight: "700", fontSize: 20 },
+            };
+          }}
+        />
         <Stack.Screen name="product/[id]" options={{ title: "", headerTransparent: true }} />
-        <Stack.Screen name="product/[id]/reviews" options={{ title: "Reviews" }} />
-        <Stack.Screen name="product/[id]/write-review" options={{ title: "Write a review", presentation: "modal" }} />
-        <Stack.Screen name="checkout" options={{ title: "Checkout" }} />
-        <Stack.Screen name="orders" options={{ title: "My orders" }} />
-        <Stack.Screen name="orders/[id]" options={{ title: "Order" }} />
-        <Stack.Screen name="addresses" options={{ title: "Addresses" }} />
-        <Stack.Screen name="addresses/edit" options={{ title: "Address", presentation: "modal" }} />
-        <Stack.Screen name="notifications" options={{ title: "Notifications" }} />
-        <Stack.Screen name="account/edit" options={{ title: "Edit profile" }} />
-        <Stack.Screen name="account/password" options={{ title: "Change password" }} />
-        <Stack.Screen name="account/delete" options={{ title: "Delete account" }} />
-        <Stack.Screen name="account/reviews" options={{ title: "My reviews" }} />
+        <Stack.Screen name="product/[id]/reviews" options={{ title: t("nav.reviews") }} />
+        <Stack.Screen name="product/[id]/write-review" options={{ title: t("nav.writeReview"), presentation: "modal" }} />
+        <Stack.Screen name="checkout" options={{ title: t("nav.checkout") }} />
+        <Stack.Screen name="orders" options={{ title: t("nav.myOrders") }} />
+        <Stack.Screen name="orders/[id]" options={{ title: t("nav.order") }} />
+        <Stack.Screen name="addresses" options={{ title: t("nav.addresses") }} />
+        <Stack.Screen name="addresses/edit" options={{ title: t("nav.address"), presentation: "modal" }} />
+        <Stack.Screen name="notifications" options={{ title: t("nav.notifications") }} />
+        <Stack.Screen name="account/edit" options={{ title: t("nav.editProfile") }} />
+        <Stack.Screen name="account/password" options={{ title: t("nav.changePassword") }} />
+        <Stack.Screen name="account/delete" options={{ title: t("nav.deleteAccount") }} />
+        <Stack.Screen name="account/reviews" options={{ title: t("nav.myReviews") }} />
         <Stack.Screen name="auth/sign-in" options={{ title: "", presentation: "modal" }} />
         <Stack.Screen name="auth/sign-up" options={{ title: "", presentation: "modal" }} />
-        <Stack.Screen name="+not-found" options={{ title: "Not found" }} />
+        <Stack.Screen name="+not-found" options={{ title: t("nav.notFound") }} />
       </Stack>
       <StatusBar style="auto" />
     </ThemeProvider>
