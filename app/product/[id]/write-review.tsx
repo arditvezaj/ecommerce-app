@@ -1,0 +1,80 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { router, useLocalSearchParams } from "expo-router";
+import { useState } from "react";
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
+
+import { Button } from "@/components/ui/Button";
+import { InlineNotice } from "@/components/ui/States";
+import { Text } from "@/components/ui/Text";
+import { TextField } from "@/components/ui/TextField";
+import { screenPadding, spacing } from "@/constants/theme";
+import { useBottomPadding } from "@/hooks/useBottomPadding";
+import { useTheme } from "@/hooks/useTheme";
+import { errorMessage } from "@/lib/api/client";
+import { api, queryKeys } from "@/lib/api/store";
+
+const LABELS = ["", "Poor", "Fair", "Good", "Very good", "Excellent"];
+
+export default function WriteReviewScreen() {
+  const bottomPadding = useBottomPadding();
+  const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
+  const { colors } = useTheme();
+  const queryClient = useQueryClient();
+  const [rating, setRating] = useState(0);
+  const [title, setTitle] = useState("");
+  const [comment, setComment] = useState("");
+
+  const submit = useMutation({
+    mutationFn: () => api.reviews.create(id, { rating, title: title.trim() || undefined, comment: comment.trim() }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.myReviews });
+      Alert.alert("Thanks for your review", "It will appear on the product once it's approved.", [{ text: "OK", onPress: () => router.back() }]);
+    },
+  });
+
+  const canSubmit = rating > 0 && comment.trim().length > 0 && !submit.isPending;
+
+  return (
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <ScrollView contentContainerStyle={{ padding: screenPadding, gap: spacing.xl, paddingBottom: bottomPadding }} keyboardShouldPersistTaps="handled">
+        {name ? (
+          <Text variant="subhead" tone="muted">
+            Reviewing <Text variant="subhead">{name}</Text>
+          </Text>
+        ) : null}
+
+        <View style={{ alignItems: "center", gap: spacing.sm }}>
+          <View style={{ flexDirection: "row", gap: spacing.sm }}>
+            {[1, 2, 3, 4, 5].map((star) => (
+              <Pressable key={star} accessibilityRole="button" accessibilityLabel={`${star} star${star > 1 ? "s" : ""}`} hitSlop={4} onPress={() => setRating(star)}>
+                <Ionicons name={rating >= star ? "star" : "star-outline"} size={38} color={rating >= star ? colors.star : colors.textSubtle} />
+              </Pressable>
+            ))}
+          </View>
+          <Text variant="callout" tone="muted">
+            {rating ? LABELS[rating] : "Tap to rate"}
+          </Text>
+        </View>
+
+        <TextField label="Title (optional)" value={title} onChangeText={setTitle} maxLength={150} placeholder="Sum it up in a few words" />
+        <TextField
+          label="Your review"
+          value={comment}
+          onChangeText={setComment}
+          maxLength={5000}
+          multiline
+          placeholder="What did you like or dislike?"
+          style={{ minHeight: 120, textAlignVertical: "top" }}
+        />
+
+        {submit.error ? <InlineNotice message={errorMessage(submit.error)} /> : null}
+
+        <Button title="Submit review" size="lg" fullWidth disabled={!canSubmit} loading={submit.isPending} onPress={() => submit.mutate()} />
+        <Text variant="footnote" tone="subtle" style={{ textAlign: "center" }}>
+          Reviews are checked by our team before they’re published.
+        </Text>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}

@@ -1,0 +1,46 @@
+import { router } from "expo-router";
+import { FlatList, RefreshControl, useWindowDimensions } from "react-native";
+
+import { ProductCard } from "@/components/product/ProductCard";
+import { SignInPrompt } from "@/components/SignInPrompt";
+import { Button } from "@/components/ui/Button";
+import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
+import { screenPadding, spacing } from "@/constants/theme";
+import { useTheme } from "@/hooks/useTheme";
+import { useWishlist } from "@/hooks/useWishlist";
+import { useAuth } from "@/providers/AuthProvider";
+
+export default function WishlistScreen() {
+  const { status } = useAuth();
+  const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  const { query } = useWishlist();
+  const columnWidth = (width - screenPadding * 2 - spacing.md) / 2;
+
+  if (status !== "signedIn") {
+    return <SignInPrompt icon="heart-outline" title="Save what you love" message="Sign in to keep a wishlist that follows you across devices." />;
+  }
+  if (query.data === undefined) {
+    return query.error ? <ErrorState error={query.error} onRetry={() => query.refetch()} /> : <LoadingState />;
+  }
+
+  return (
+    <FlatList
+      data={query.data}
+      keyExtractor={(item) => item.id}
+      numColumns={2}
+      columnWrapperStyle={{ gap: spacing.md, paddingHorizontal: screenPadding }}
+      contentContainerStyle={{ paddingTop: spacing.md, paddingBottom: spacing.xxl, gap: spacing.xl, flexGrow: 1 }}
+      renderItem={({ item }) => <ProductCard product={item.product} width={columnWidth} />}
+      refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={colors.textMuted} />}
+      ListEmptyComponent={
+        <EmptyState
+          icon="heart-outline"
+          title="Your wishlist is empty"
+          message="Tap the heart on any product to save it here."
+          action={<Button title="Browse products" variant="outline" size="sm" onPress={() => router.navigate("/search")} />}
+        />
+      }
+    />
+  );
+}
