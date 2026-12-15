@@ -87,6 +87,16 @@ function Navigation() {
     account: t("nav.account"),
   };
 
+  // Small settings pickers: a bottom sheet sized to its content, with a grabber.
+  const settingsSheet = {
+    presentation: "formSheet",
+    headerShown: false,
+    sheetAllowedDetents: "fitToContents",
+    sheetGrabberVisible: true,
+    sheetCornerRadius: 28,
+    contentStyle: { backgroundColor: colors.background },
+  } as const;
+
   if (status === "loading") return null;
 
   return (
@@ -128,6 +138,8 @@ function Navigation() {
         <Stack.Screen name="account/reviews" options={{ title: t("nav.myReviews") }} />
         <Stack.Screen name="auth/sign-in" options={{ title: "", presentation: "modal" }} />
         <Stack.Screen name="auth/sign-up" options={{ title: "", presentation: "modal" }} />
+        <Stack.Screen name="settings/language" options={settingsSheet} />
+        <Stack.Screen name="settings/appearance" options={settingsSheet} />
         <Stack.Screen name="+not-found" options={{ title: t("nav.notFound") }} />
       </Stack>
       <StatusBar style="auto" />

@@ -1,5 +1,6 @@
 import { router } from "expo-router";
 import { FlatList, RefreshControl, useWindowDimensions } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ProductCard } from "@/components/product/ProductCard";
 import { SignInPrompt } from "@/components/SignInPrompt";
@@ -19,11 +20,20 @@ export default function WishlistScreen() {
   const t = useT();
   const columnWidth = (width - screenPadding * 2 - spacing.md) / 2;
 
+  // Full-screen states are padded for the floating tab bar on iOS so they center in the visible area.
   if (status !== "signedIn") {
-    return <SignInPrompt icon="heart-outline" title={t("wishlist.signInTitle")} message={t("wishlist.signInMessage")} />;
+    return (
+      <SafeAreaView edges={["bottom"]} style={{ flex: 1 }}>
+        <SignInPrompt icon="heart-outline" title={t("wishlist.signInTitle")} message={t("wishlist.signInMessage")} />
+      </SafeAreaView>
+    );
   }
   if (query.data === undefined) {
-    return query.error ? <ErrorState error={query.error} onRetry={() => query.refetch()} /> : <LoadingState />;
+    return (
+      <SafeAreaView edges={["bottom"]} style={{ flex: 1 }}>
+        {query.error ? <ErrorState error={query.error} onRetry={() => query.refetch()} /> : <LoadingState />}
+      </SafeAreaView>
+    );
   }
 
   return (
@@ -40,12 +50,15 @@ export default function WishlistScreen() {
       renderItem={({ item }) => <ProductCard product={item.product} width={columnWidth} />}
       refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={colors.textMuted} />}
       ListEmptyComponent={
-        <EmptyState
-          icon="heart-outline"
-          title={t("wishlist.emptyTitle")}
-          message={t("wishlist.emptyMessage")}
-          action={<Button title={t("wishlist.browseProducts")} variant="outline" size="sm" onPress={() => router.navigate("/search")} />}
-        />
+        // The list runs under the floating tab bar on iOS; this pads by that overlap so the message centers in view.
+        <SafeAreaView edges={["bottom"]} style={{ flex: 1 }}>
+          <EmptyState
+            icon="heart-outline"
+            title={t("wishlist.emptyTitle")}
+            message={t("wishlist.emptyMessage")}
+            action={<Button title={t("wishlist.browseProducts")} variant="outline" size="sm" onPress={() => router.navigate("/search")} />}
+          />
+        </SafeAreaView>
       }
     />
   );

@@ -14,10 +14,11 @@ export type Language = "sq" | "sr" | "en";
 
 export const DEFAULT_LANGUAGE: Language = "sq";
 
-export const LANGUAGES: { code: Language; name: string; locale: string }[] = [
-  { code: "sq", name: "Shqip", locale: "sq-AL" },
-  { code: "sr", name: "Srpski", locale: "sr-Latn-RS" },
-  { code: "en", name: "English", locale: "en-US" },
+/** `flag` is an emoji flag; languages without one (Serbian) show their short code instead. */
+export const LANGUAGES: { code: Language; name: string; locale: string; flag?: string; short: string }[] = [
+  { code: "sq", name: "Shqip", locale: "sq-AL", flag: "🇦🇱", short: "Sq" },
+  { code: "sr", name: "Srpski", locale: "sr-Latn-RS", short: "Sr" },
+  { code: "en", name: "English", locale: "en-US", flag: "🇬🇧", short: "En" },
 ];
 
 export type Params = Record<string, string | number>;

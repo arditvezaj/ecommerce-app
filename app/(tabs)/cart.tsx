@@ -33,8 +33,21 @@ export default function CartScreen() {
     }
   };
 
-  if (cart.isLoading && cart.lines.length === 0) return <LoadingState />;
-  if (cart.error && cart.lines.length === 0) return <ErrorState error={cart.error} onRetry={cart.refetch} />;
+  // Full-screen states are padded for the floating tab bar on iOS so they center in the visible area.
+  if (cart.isLoading && cart.lines.length === 0) {
+    return (
+      <SafeAreaView edges={["bottom"]} style={{ flex: 1 }}>
+        <LoadingState />
+      </SafeAreaView>
+    );
+  }
+  if (cart.error && cart.lines.length === 0) {
+    return (
+      <SafeAreaView edges={["bottom"]} style={{ flex: 1 }}>
+        <ErrorState error={cart.error} onRetry={cart.refetch} />
+      </SafeAreaView>
+    );
+  }
 
   const summary = cart.summary;
   const hasUnavailable = cart.lines.some((line) => !line.available);
@@ -49,27 +62,40 @@ export default function CartScreen() {
     router.push("/checkout");
   };
 
+  // Rendered outside the list so it centers in the visible area. Inside the list it was
+  // centered over a list that runs under the floating tab bar, so it sat too low.
+  if (cart.lines.length === 0) {
+    return (
+      <SafeAreaView edges={["bottom"]} style={{ flex: 1 }}>
+        <EmptyState
+          icon="bag-outline"
+          title={t("cart.emptyTitle")}
+          message={t("cart.emptyMessage")}
+          action={<Button title={t("cart.startShopping")} variant="outline" size="sm" onPress={() => router.navigate("/search")} />}
+        />
+      </SafeAreaView>
+    );
+  }
+
   return (
     <View style={{ flex: 1 }}>
       <FlatList
         data={cart.lines}
         keyExtractor={(item) => item.id}
         // The summary panel below handles the tab bar inset, so the list doesn't need it too.
-        contentInsetAdjustmentBehavior={summary && cart.lines.length > 0 ? "never" : "automatic"}
-        contentContainerStyle={{ padding: screenPadding, gap: spacing.md, flexGrow: 1, paddingBottom: spacing.xl }}
+        contentInsetAdjustmentBehavior={summary ? "never" : "automatic"}
+        contentContainerStyle={{ padding: screenPadding, gap: spacing.md, paddingBottom: spacing.xl }}
         refreshControl={<RefreshControl refreshing={false} onRefresh={cart.refetch} tintColor={colors.textMuted} />}
         ListHeaderComponent={
-          cart.lines.length > 0 ? (
-            <View style={{ gap: spacing.sm }}>
-              {status !== "signedIn" ? (
-                <InlineNotice tone="accent" message={t("cart.signInNotice")} actionLabel={t("common.signIn")} onPress={() => router.push("/auth/sign-in")} />
-              ) : null}
-              {toFree !== null && toFree > 0 ? (
-                <InlineNotice tone="accent" message={t("cart.freeShippingNotice", { amount: money(toFree) })} />
-              ) : null}
-              {hasUnavailable ? <InlineNotice tone="warning" message={t("cart.unavailableNotice")} /> : null}
-            </View>
-          ) : undefined
+          <View style={{ gap: spacing.sm }}>
+            {status !== "signedIn" ? (
+              <InlineNotice tone="accent" message={t("cart.signInNotice")} actionLabel={t("common.signIn")} onPress={() => router.push("/auth/sign-in")} />
+            ) : null}
+            {toFree !== null && toFree > 0 ? (
+              <InlineNotice tone="accent" message={t("cart.freeShippingNotice", { amount: money(toFree) })} />
+            ) : null}
+            {hasUnavailable ? <InlineNotice tone="warning" message={t("cart.unavailableNotice")} /> : null}
+          </View>
         }
         renderItem={({ item }) => (
           <CartRow
@@ -79,17 +105,9 @@ export default function CartScreen() {
             onRemove={() => run(() => cart.remove(item.id))}
           />
         )}
-        ListEmptyComponent={
-          <EmptyState
-            icon="bag-outline"
-            title={t("cart.emptyTitle")}
-            message={t("cart.emptyMessage")}
-            action={<Button title={t("cart.startShopping")} variant="outline" size="sm" onPress={() => router.navigate("/search")} />}
-          />
-        }
       />
 
-      {summary && cart.lines.length > 0 ? (
+      {summary ? (
         <View
           style={{
             padding: screenPadding,

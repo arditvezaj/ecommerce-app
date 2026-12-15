@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
-import { ActionSheetIOS, Alert, Linking, Platform, ScrollView, View } from "react-native";
+import { Alert, Linking, ScrollView, View } from "react-native";
 
+import { LanguageBadge } from "@/components/settings/Sheet";
 import { CountBadge, Row, Section } from "@/components/ui/Bits";
 import { Button } from "@/components/ui/Button";
 import { RemoteImage } from "@/components/ui/RemoteImage";
@@ -10,7 +11,7 @@ import { radius, screenPadding, spacing } from "@/constants/theme";
 import { useFormatDate, useStoreConfig } from "@/hooks/useStore";
 import { useTheme } from "@/hooks/useTheme";
 import { api, queryKeys } from "@/lib/api/store";
-import { appearance, useAppearancePreference, type AppearancePreference } from "@/lib/appearance";
+import { useAppearancePreference, type AppearancePreference } from "@/lib/appearance";
 import { LANGUAGES, useI18n } from "@/lib/i18n";
 import { useAuth } from "@/providers/AuthProvider";
 
@@ -18,7 +19,7 @@ export default function AccountScreen() {
   const { colors } = useTheme();
   const { status, customer, signOut } = useAuth();
   const config = useStoreConfig();
-  const { t, language, setLanguage } = useI18n();
+  const { t, language } = useI18n();
   const formatDate = useFormatDate();
   const appearancePreference = useAppearancePreference();
   const appearanceOptions: { value: AppearancePreference; label: string }[] = [
@@ -35,42 +36,6 @@ export default function AccountScreen() {
       { text: t("common.cancel"), style: "cancel" },
       { text: t("common.signOut"), style: "destructive", onPress: () => void signOut() },
     ]);
-
-  const chooseAppearance = () => {
-    const labels = appearanceOptions.map((option) => option.label);
-    if (Platform.OS === "ios") {
-      ActionSheetIOS.showActionSheetWithOptions(
-        { options: [...labels, t("common.cancel")], cancelButtonIndex: labels.length, title: t("nav.appearance") },
-        (index) => {
-          const choice = appearanceOptions[index];
-          if (choice) appearance.set(choice.value);
-        },
-      );
-    } else {
-      Alert.alert(t("nav.appearance"), undefined, [
-        ...appearanceOptions.map((option) => ({ text: option.label, onPress: () => appearance.set(option.value) })),
-        { text: t("common.cancel"), style: "cancel" as const },
-      ]);
-    }
-  };
-
-  const chooseLanguage = () => {
-    const names = LANGUAGES.map((item) => item.name);
-    if (Platform.OS === "ios") {
-      ActionSheetIOS.showActionSheetWithOptions(
-        { options: [...names, t("common.cancel")], cancelButtonIndex: names.length, title: t("nav.language") },
-        (index) => {
-          const choice = LANGUAGES[index];
-          if (choice) setLanguage(choice.code);
-        },
-      );
-    } else {
-      Alert.alert(t("nav.language"), undefined, [
-        ...LANGUAGES.map((item) => ({ text: item.name, onPress: () => setLanguage(item.code) })),
-        { text: t("common.cancel"), style: "cancel" as const },
-      ]);
-    }
-  };
 
   return (
     <ScrollView contentContainerStyle={{ padding: screenPadding, gap: spacing.xl, paddingBottom: spacing.xxxl }}>
@@ -133,12 +98,19 @@ export default function AccountScreen() {
       ) : null}
 
       <Section title={t("nav.sectionPreferences")}>
-        <Row first icon="language-outline" title={t("nav.language")} subtitle={LANGUAGES.find((item) => item.code === language)?.name} onPress={chooseLanguage} />
+        <Row
+          first
+          icon="language-outline"
+          title={t("nav.language")}
+          subtitle={LANGUAGES.find((item) => item.code === language)?.name}
+          trailing={<LanguageBadge language={language} size={26} />}
+          onPress={() => router.push("/settings/language")}
+        />
         <Row
           icon={appearancePreference === "dark" ? "moon-outline" : appearancePreference === "light" ? "sunny-outline" : "contrast-outline"}
           title={t("nav.appearance")}
           subtitle={appearanceOptions.find((option) => option.value === appearancePreference)?.label}
-          onPress={chooseAppearance}
+          onPress={() => router.push("/settings/appearance")}
         />
       </Section>
 

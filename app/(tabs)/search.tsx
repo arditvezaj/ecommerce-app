@@ -3,6 +3,7 @@ import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-qu
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { ActionSheetIOS, ActivityIndicator, Alert, FlatList, Platform, Pressable, RefreshControl, ScrollView, TextInput, useWindowDimensions, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ProductCard } from "@/components/product/ProductCard";
 import { FilterSheet } from "@/components/shop/FilterSheet";
@@ -191,18 +192,8 @@ export default function SearchScreen() {
 
   return (
     <>
-      <FilterSheet
-        visible={sheetOpen}
-        initial={filters}
-        search={search}
-        categories={categories.data ?? []}
-        brands={brands.data ?? []}
-        onClose={() => setSheetOpen(false)}
-        onApply={(next) => {
-          setFilters(next);
-          setSheetOpen(false);
-        }}
-      />
+      {/* The list must stay the first child: iOS native tabs only inset the first scroll view
+          in the first-child chain for the tab bar, so the sheet goes after it. */}
       <FlatList
         data={items}
         keyExtractor={(item) => item.id}
@@ -224,19 +215,34 @@ export default function SearchScreen() {
         refreshControl={<RefreshControl refreshing={products.isRefetching && !products.isFetchingNextPage} onRefresh={() => void products.refetch()} tintColor={colors.textMuted} />}
         ListFooterComponent={products.isFetchingNextPage ? <ActivityIndicator style={{ marginTop: spacing.lg }} color={colors.textSubtle} /> : undefined}
         ListEmptyComponent={
-          products.isLoading ? (
-            <LoadingState />
-          ) : products.error ? (
-            <ErrorState error={products.error} onRetry={() => products.refetch()} />
-          ) : (
-            <EmptyState
-              icon="search-outline"
-              title={hasFilters ? t("shop.noMatches") : t("shop.noProducts")}
-              message={hasFilters ? t("shop.noMatchesMessage") : t("shop.noProductsMessage")}
-              action={hasFilters ? <Button title={t("shop.clearFilters")} variant="outline" size="sm" onPress={clearFilters} /> : undefined}
-            />
-          )
+          // The list runs under the floating tab bar on iOS; this pads by that overlap so the state centers in view.
+          <SafeAreaView edges={["bottom"]} style={{ flex: 1 }}>
+            {products.isLoading ? (
+              <LoadingState />
+            ) : products.error ? (
+              <ErrorState error={products.error} onRetry={() => products.refetch()} />
+            ) : (
+              <EmptyState
+                icon="search-outline"
+                title={hasFilters ? t("shop.noMatches") : t("shop.noProducts")}
+                message={hasFilters ? t("shop.noMatchesMessage") : t("shop.noProductsMessage")}
+                action={hasFilters ? <Button title={t("shop.clearFilters")} variant="outline" size="sm" onPress={clearFilters} /> : undefined}
+              />
+            )}
+          </SafeAreaView>
         }
+      />
+      <FilterSheet
+        visible={sheetOpen}
+        initial={filters}
+        search={search}
+        categories={categories.data ?? []}
+        brands={brands.data ?? []}
+        onClose={() => setSheetOpen(false)}
+        onApply={(next) => {
+          setFilters(next);
+          setSheetOpen(false);
+        }}
       />
     </>
   );

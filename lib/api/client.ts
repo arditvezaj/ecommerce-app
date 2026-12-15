@@ -24,9 +24,18 @@ export class ApiError extends Error {
   }
 }
 
-/** Server messages come back in the server's language; network failures and fallbacks are translated here. */
-export const errorMessage = (error: unknown, fallback = translate("common.somethingWentWrong")) =>
-  error instanceof ApiError ? error.details : error instanceof Error ? error.message : fallback;
+/**
+ * Text to show the customer for an error, always in the app's language.
+ * - Network failures (status 0) already carry a translated message.
+ * - 4xx responses carry the server's own message (validation, not found…), sent in the
+ *   language we ask for with Accept-Language.
+ * - 5xx responses and JS errors carry raw, usually English text ("Internal Server Error",
+ *   "Cannot read property…"), so they get the translated fallback instead.
+ */
+export const errorMessage = (error: unknown, fallback = translate("common.somethingWentWrong")) => {
+  if (error instanceof ApiError && error.status < 500) return error.details || fallback;
+  return fallback;
+};
 
 // ---- Session tokens -------------------------------------------------------
 
