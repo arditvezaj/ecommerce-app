@@ -4,6 +4,7 @@ import * as Notifications from "expo-notifications";
 import { AndroidImportance } from "expo-notifications";
 import { Platform } from "react-native";
 import { api } from "@/lib/api/store";
+import { translate } from "@/lib/i18n";
 
 let registeredToken: string | null = null;
 
@@ -27,7 +28,7 @@ export async function registerForPush(): Promise<void> {
   try {
     if (Platform.OS === "android") {
       await Notifications.setNotificationChannelAsync("default", {
-        name: "Order updates",
+        name: translate("nav.orderUpdatesChannel"),
         importance: AndroidImportance.DEFAULT,
       });
     }

@@ -1,0 +1,45 @@
+import { defineStrings } from "../core";
+
+/** Cart tab. */
+export default defineStrings({
+  en: {
+    signInNotice: "Sign in to check out and sync your cart.",
+    freeShippingNotice: "Add {amount} more for free shipping.",
+    unavailableNotice: "Some items are unavailable and won't be included at checkout.",
+    emptyTitle: "Your cart is empty",
+    emptyMessage: "Items you add will appear here.",
+    startShopping: "Start shopping",
+    subtotalItems_one: "Subtotal ({count} item)",
+    subtotalItems_other: "Subtotal ({count} items)",
+    calculatedAtCheckout: "Shipping and discounts are calculated at checkout.",
+    signInToCheckout: "Sign in to check out",
+    removeItem: "Remove {name}",
+  },
+  sq: {
+    signInNotice: "Hyr për të përfunduar porosinë dhe për të sinkronizuar shportën.",
+    freeShippingNotice: "Shto edhe {amount} për transport falas.",
+    unavailableNotice: "Disa artikuj nuk janë në dispozicion dhe nuk do të përfshihen në porosi.",
+    emptyTitle: "Shporta është bosh",
+    emptyMessage: "Artikujt që shton do të shfaqen këtu.",
+    startShopping: "Fillo blerjen",
+    subtotalItems_one: "Nëntotali ({count} artikull)",
+    subtotalItems_other: "Nëntotali ({count} artikuj)",
+    calculatedAtCheckout: "Transporti dhe zbritjet llogariten gjatë pagesës.",
+    signInToCheckout: "Hyr për të paguar",
+    removeItem: "Hiq {name}",
+  },
+  sr: {
+    signInNotice: "Prijavi se da završiš kupovinu i sinhronizuješ korpu.",
+    freeShippingNotice: "Dodaj još {amount} za besplatnu dostavu.",
+    unavailableNotice: "Neki artikli nisu dostupni i neće biti uključeni u porudžbinu.",
+    emptyTitle: "Korpa je prazna",
+    emptyMessage: "Artikli koje dodaš pojaviće se ovde.",
+    startShopping: "Počni kupovinu",
+    subtotalItems_one: "Međuzbir ({count} artikal)",
+    subtotalItems_few: "Međuzbir ({count} artikla)",
+    subtotalItems_other: "Međuzbir ({count} artikala)",
+    calculatedAtCheckout: "Dostava i popusti se obračunavaju pri plaćanju.",
+    signInToCheckout: "Prijavi se za plaćanje",
+    removeItem: "Ukloni {name}",
+  },
+});

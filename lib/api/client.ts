@@ -1,4 +1,5 @@
 import { API_URL } from "@/lib/config";
+import { currentLanguage, translate } from "@/lib/i18n";
 import { storage } from "@/lib/storage";
 import type { AuthResponse, Tokens } from "./types";
 
@@ -23,7 +24,8 @@ export class ApiError extends Error {
   }
 }
 
-export const errorMessage = (error: unknown, fallback = "Something went wrong.") =>
+/** Server messages come back in the server's language; network failures and fallbacks are translated here. */
+export const errorMessage = (error: unknown, fallback = translate("common.somethingWentWrong")) =>
   error instanceof ApiError ? error.details : error instanceof Error ? error.message : fallback;
 
 // ---- Session tokens -------------------------------------------------------
@@ -119,7 +121,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 
   const isForm = typeof FormData !== "undefined" && body instanceof FormData;
   const send = () => {
-    const headers: Record<string, string> = { Accept: "application/json" };
+    const headers: Record<string, string> = { Accept: "application/json", "Accept-Language": currentLanguage() };
     if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
     if (useAuth && tokens) headers.Authorization = `Bearer ${tokens.accessToken}`;
     return fetch(buildUrl(path, query), {
@@ -138,14 +140,14 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     }
   } catch (error) {
     if ((error as Error)?.name === "AbortError") throw error;
-    throw new ApiError("Can't reach the store right now. Check your connection and try again.", 0, "NETWORK_ERROR");
+    throw new ApiError(translate("common.networkError"), 0, "NETWORK_ERROR");
   }
 
   const text = await response.text();
   const data = text ? safeJson(text) : undefined;
   if (!response.ok) {
     const payload = (data ?? {}) as { message?: string; code?: string; issues?: unknown };
-    throw new ApiError(payload.message || `Request failed (${response.status}).`, response.status, payload.code, toIssues(payload.issues));
+    throw new ApiError(payload.message || translate("common.requestFailed", { status: response.status }), response.status, payload.code, toIssues(payload.issues));
   }
   return data as T;
 }

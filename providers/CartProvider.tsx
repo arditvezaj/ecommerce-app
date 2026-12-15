@@ -2,6 +2,7 @@ import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/rea
 import { createContext, use, type ReactNode } from "react";
 import { api, queryKeys } from "@/lib/api/store";
 import type { Cart, CartLine, CartSummary } from "@/lib/api/types";
+import { translate } from "@/lib/i18n";
 import { guestCart, useGuestLines } from "@/lib/guestCart";
 import { useAuth } from "./AuthProvider";
 
@@ -116,7 +117,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         lineTotal: Math.round(unitPrice * line.quantity * 100) / 100,
         taxRate: 0,
         available: inStock,
-        unavailableReason: inStock ? null : "Out of stock.",
+        unavailableReason: inStock ? null : translate("common.outOfStock"),
         maxQuantity,
       });
     });
