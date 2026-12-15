@@ -123,8 +123,20 @@ export function IconButton({ icon, label, onPress, color, size = 20, filled, gla
           <BlurView
             intensity={60}
             tint={scheme === "dark" ? "systemThinMaterialDark" : "systemThinMaterialLight"}
-            experimentalBlurMethod="dimezisBlurView"
-            style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, borderRadius: radius.full, overflow: "hidden", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(255,255,255,0.35)" }}
+            // Android only blurs a BlurTargetView, which a header button can't reach;
+            // without one it draws no blur, so give it a frosted fill instead.
+            style={{
+              position: "absolute",
+              top: 0,
+              right: 0,
+              bottom: 0,
+              left: 0,
+              borderRadius: radius.full,
+              overflow: "hidden",
+              borderWidth: StyleSheet.hairlineWidth,
+              borderColor: "rgba(255,255,255,0.35)",
+              backgroundColor: Platform.OS === "android" ? (scheme === "dark" ? "rgba(30,30,28,0.72)" : "rgba(255,255,255,0.78)") : undefined,
+            }}
           />
         )}
         <Ionicons name={icon} size={size} color={color ?? colors.text} />

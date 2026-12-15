@@ -1,4 +1,5 @@
 import { router } from "expo-router";
+import { memo } from "react";
 import { Pressable, View, type StyleProp, type ViewStyle } from "react-native";
 import { Price, Stars } from "@/components/ui/Bits";
 import { IconButton } from "@/components/ui/Button";
@@ -6,13 +7,31 @@ import { RemoteImage } from "@/components/ui/RemoteImage";
 import { Text } from "@/components/ui/Text";
 import { radius, spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/useTheme";
-import { useWishlist } from "@/hooks/useWishlist";
+import { useWishlistItem } from "@/hooks/useWishlist";
 import type { Product } from "@/lib/api/types";
+import { useT } from "@/lib/i18n";
 
-export function ProductCard({ product, style, width }: { product: Product; style?: StyleProp<ViewStyle>; width?: number }) {
+/** Heart toggle. Its own component so a wishlist change re-renders one heart, not every card. */
+const WishlistHeart = memo(function WishlistHeart({ productId }: { productId: string }) {
   const { colors } = useTheme();
-  const wishlist = useWishlist();
-  const saved = wishlist.isSaved(product.id);
+  const { saved, toggle } = useWishlistItem(productId);
+  const t = useT();
+  return (
+    <IconButton
+      icon={saved ? "heart" : "heart-outline"}
+      label={saved ? t("ui.removeFromWishlist") : t("ui.saveToWishlist")}
+      color={saved ? colors.sale : colors.text}
+      size={18}
+      filled
+      onPress={toggle}
+      style={{ position: "absolute", top: spacing.sm, right: spacing.sm }}
+    />
+  );
+});
+
+export const ProductCard = memo(function ProductCard({ product, style, width }: { product: Product; style?: StyleProp<ViewStyle>; width?: number }) {
+  const { colors } = useTheme();
+  const t = useT();
   const discount = product.onSale ? Math.round((1 - product.price / product.basePrice) * 100) : 0;
 
   return (
@@ -28,15 +47,7 @@ export function ProductCard({ product, style, width }: { product: Product; style
           alt={product.images[0]?.alt || product.name}
           style={{ width: "100%", aspectRatio: 4 / 5, borderRadius: radius.lg, borderCurve: "continuous" }}
         />
-        <IconButton
-          icon={saved ? "heart" : "heart-outline"}
-          label={saved ? "Remove from wishlist" : "Save to wishlist"}
-          color={saved ? colors.sale : colors.text}
-          size={18}
-          filled
-          onPress={() => wishlist.toggle(product.id)}
-          style={{ position: "absolute", top: spacing.sm, right: spacing.sm }}
-        />
+        <WishlistHeart productId={product.id} />
         {discount > 0 ? (
           <View style={{ position: "absolute", top: spacing.sm, left: spacing.sm, backgroundColor: colors.sale, borderRadius: radius.full, paddingHorizontal: spacing.sm, paddingVertical: 3 }}>
             <Text variant="caption" style={{ color: "#FFFFFF", fontWeight: "700" }}>
@@ -47,7 +58,7 @@ export function ProductCard({ product, style, width }: { product: Product; style
         {!product.inStock ? (
           <View style={{ position: "absolute", bottom: spacing.sm, left: spacing.sm, backgroundColor: colors.surface, borderRadius: radius.full, paddingHorizontal: spacing.sm, paddingVertical: 3 }}>
             <Text variant="caption" tone="muted">
-              Sold out
+              {t("common.soldOut")}
             </Text>
           </View>
         ) : null}
@@ -75,4 +86,4 @@ export function ProductCard({ product, style, width }: { product: Product; style
       </View>
     </Pressable>
   );
-}
+});

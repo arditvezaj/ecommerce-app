@@ -8,6 +8,7 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
 import { screenPadding, spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/useTheme";
 import { useWishlist } from "@/hooks/useWishlist";
+import { useT } from "@/lib/i18n";
 import { useAuth } from "@/providers/AuthProvider";
 
 export default function WishlistScreen() {
@@ -15,10 +16,11 @@ export default function WishlistScreen() {
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
   const { query } = useWishlist();
+  const t = useT();
   const columnWidth = (width - screenPadding * 2 - spacing.md) / 2;
 
   if (status !== "signedIn") {
-    return <SignInPrompt icon="heart-outline" title="Save what you love" message="Sign in to keep a wishlist that follows you across devices." />;
+    return <SignInPrompt icon="heart-outline" title={t("wishlist.signInTitle")} message={t("wishlist.signInMessage")} />;
   }
   if (query.data === undefined) {
     return query.error ? <ErrorState error={query.error} onRetry={() => query.refetch()} /> : <LoadingState />;
@@ -29,6 +31,10 @@ export default function WishlistScreen() {
       data={query.data}
       keyExtractor={(item) => item.id}
       numColumns={2}
+      // Rows are two tall cards: render a few at a time instead of the default 10/21-screen window.
+      initialNumToRender={6}
+      maxToRenderPerBatch={6}
+      windowSize={7}
       columnWrapperStyle={{ gap: spacing.md, paddingHorizontal: screenPadding }}
       contentContainerStyle={{ paddingTop: spacing.md, paddingBottom: spacing.xxl, gap: spacing.xl, flexGrow: 1 }}
       renderItem={({ item }) => <ProductCard product={item.product} width={columnWidth} />}
@@ -36,9 +42,9 @@ export default function WishlistScreen() {
       ListEmptyComponent={
         <EmptyState
           icon="heart-outline"
-          title="Your wishlist is empty"
-          message="Tap the heart on any product to save it here."
-          action={<Button title="Browse products" variant="outline" size="sm" onPress={() => router.navigate("/search")} />}
+          title={t("wishlist.emptyTitle")}
+          message={t("wishlist.emptyMessage")}
+          action={<Button title={t("wishlist.browseProducts")} variant="outline" size="sm" onPress={() => router.navigate("/search")} />}
         />
       }
     />
