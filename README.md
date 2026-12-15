@@ -1,50 +1,49 @@
-# Welcome to your Expo app 👋
+# Ecommerce customer app
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Expo (SDK 58) shopping app for customers. It talks to the `/store/*` API of
+[`ecommerce-backend`](../ecommerce-backend) (see its `docs/mobile-integration.md`).
 
-## Get started
+## Run it
 
-1. Install dependencies
+1. Start the backend (`pnpm start:dev` in `ecommerce-backend`, port 4000 by default).
+2. Install and start the app:
 
    ```bash
    npm install
-   ```
-
-2. Start the app
-
-   ```bash
    npx expo start
    ```
 
-In the output, you'll find options to open the app in a
+Test account (seeded by the backend): `customer@example.test` / `password123`.
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+## Pointing the app at the API
 
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+By default the app calls port 4000 on the machine that runs Metro, so a phone
+on the same Wi-Fi reaches your computer, and web uses `http://localhost:4000`.
+To use another server, create `.env.local`:
 
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```env
+EXPO_PUBLIC_API_URL=https://api.example.com
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+Restart `npx expo start` after changing it. For Expo web, add the web origin
+(for example `http://localhost:8081`) to the backend's `CORS_ORIGIN`.
 
-## Learn more
+## What's where
 
-To learn more about developing your project with Expo, look at the following resources:
+| Path | Contents |
+| --- | --- |
+| `app/` | Screens (Expo Router). Tabs: Home, Shop, Wishlist, Cart, Account. |
+| `lib/api/` | Typed API client (`client.ts`: auth headers, single-flight token refresh, errors) and every store endpoint (`store.ts`). |
+| `providers/` | `AuthProvider` (session in SecureStore, sign-in/out, guest-cart merge, push registration) and `CartProvider` (one cart API for guests and signed-in customers). |
+| `constants/theme.ts` | Design tokens: light/dark colors, spacing, radius, type ramp, shadows. |
+| `components/ui/` | Shared UI: `Text`, `Button`, `TextField`, `Price`, `Chip`, list rows, empty/error/loading states. |
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+## Notes
 
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+- **Guest cart:** shoppers can add to the cart without an account. The lines
+  are stored on the device and merged into the server cart when they sign in.
+- **Push notifications** need a development build and an EAS project id
+  (`eas init`). In Expo Go, on simulators, and on web, the app skips push
+  registration; in-app notifications still work.
+- **Payments:** orders are created with payment `pending`. The backend has no
+  payment provider yet.
