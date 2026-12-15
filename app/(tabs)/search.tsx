@@ -5,49 +5,54 @@ import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { ActionSheetIOS, ActivityIndicator, Alert, FlatList, Platform, Pressable, RefreshControl, ScrollView, TextInput, useWindowDimensions, View } from "react-native";
 
 import { ProductCard } from "@/components/product/ProductCard";
+import { FilterSheet } from "@/components/shop/FilterSheet";
 import { Chip } from "@/components/ui/Bits";
 import { Button } from "@/components/ui/Button";
 import { EmptyState, ErrorState, InlineNotice, LoadingState } from "@/components/ui/States";
 import { Text } from "@/components/ui/Text";
 import { radius, screenPadding, spacing, typography } from "@/constants/theme";
+import { useMoney } from "@/hooks/useStore";
 import { useTheme } from "@/hooks/useTheme";
 import { api, queryKeys } from "@/lib/api/store";
-import type { Category, ProductQuery } from "@/lib/api/types";
-
-const SORTS = [
-  { label: "Newest", sortField: "newest", sortDirection: "desc" },
-  { label: "Price: low to high", sortField: "price", sortDirection: "asc" },
-  { label: "Price: high to low", sortField: "price", sortDirection: "desc" },
-  { label: "Name: A–Z", sortField: "name", sortDirection: "asc" },
-] as const;
+import type { Category } from "@/lib/api/types";
+import { useI18n } from "@/lib/i18n";
+import { activeCount, EMPTY_FILTERS, SORTS, toQuery, type ProductFilters } from "@/lib/productFilters";
 
 const PAGE_SIZE = 20;
 
-/** Flattens the category tree so subcategories can be picked too. */
-function flatten(categories: Category[], depth = 0): (Category & { depth: number })[] {
-  return categories.flatMap((category) => [{ ...category, depth }, ...flatten(category.children ?? [], depth + 1)]);
+/** Flattens the category tree so subcategories can be found by slug. */
+function flatten(categories: Category[]): Category[] {
+  return categories.flatMap((category) => [category, ...flatten(category.children ?? [])]);
+}
+
+/** Filters implied by a link from Home (category tile, "See all", promotion banner). */
+function filtersFromParams(params: { category?: string; featured?: string; brand?: string }): ProductFilters {
+  return { ...EMPTY_FILTERS, categorySlug: params.category, featured: params.featured === "1", brandSlug: params.brand };
 }
 
 export default function SearchScreen() {
-  const params = useLocalSearchParams<{ category?: string; featured?: string; focus?: string; q?: string }>();
+  const params = useLocalSearchParams<{ category?: string; featured?: string; brand?: string; focus?: string; q?: string }>();
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
+  const money = useMoney();
+  const { t } = useI18n();
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   const [text, setText] = useState(params.q ?? "");
   const [search, setSearch] = useState(params.q ?? "");
-  const [category, setCategory] = useState<string | undefined>(params.category);
-  const [featured, setFeatured] = useState(params.featured === "1");
-  const [inStock, setInStock] = useState(false);
-  const [sortIndex, setSortIndex] = useState(0);
+  const [filters, setFilters] = useState<ProductFilters>(() => filtersFromParams(params));
+  const [sheetOpen, setSheetOpen] = useState(false);
 
-  // Follow links from Home ("See all", category tiles): adopt new params as they arrive.
-  const paramsKey = `${params.category ?? ""}|${params.featured ?? ""}`;
+  // Follow links from Home: adopt new params as they arrive.
+  const paramsKey = `${params.category ?? ""}|${params.featured ?? ""}|${params.brand ?? ""}|${params.q ?? ""}`;
   const [seenParams, setSeenParams] = useState(paramsKey);
   if (paramsKey !== seenParams) {
     setSeenParams(paramsKey);
-    setCategory(params.category);
-    setFeatured(params.featured === "1");
+    setFilters((current) => ({ ...filtersFromParams(params), sortIndex: current.sortIndex }));
+    if (params.q !== undefined) {
+      setText(params.q);
+      setSearch(params.q);
+    }
   }
   useEffect(() => {
     if (params.focus !== "1") return;
@@ -62,20 +67,13 @@ export default function SearchScreen() {
   }, [text]);
 
   const categories = useQuery({ queryKey: queryKeys.categories, queryFn: api.catalog.categories });
-  const sort = SORTS[sortIndex];
-  const filters: ProductQuery = {
-    search: search || undefined,
-    categorySlug: category,
-    featured: featured || undefined,
-    inStock: inStock || undefined,
-    sortField: sort.sortField,
-    sortDirection: sort.sortDirection,
-    pageSize: PAGE_SIZE,
-  };
+  const brands = useQuery({ queryKey: ["brands"], queryFn: api.catalog.brands });
+  const sort = SORTS[filters.sortIndex] ?? SORTS[0];
+  const query = { ...toQuery(filters, search), pageSize: PAGE_SIZE };
 
   const products = useInfiniteQuery({
-    queryKey: queryKeys.products(filters),
-    queryFn: ({ pageParam, signal }) => api.catalog.products({ ...filters, page: pageParam }, signal),
+    queryKey: queryKeys.products(query),
+    queryFn: ({ pageParam, signal }) => api.catalog.products({ ...query, page: pageParam }, signal),
     initialPageParam: 1,
     getNextPageParam: (last) => (last.meta.page < last.meta.totalPages ? last.meta.page + 1 : undefined),
     placeholderData: keepPreviousData,
@@ -84,33 +82,49 @@ export default function SearchScreen() {
   const items = products.data?.pages.flatMap((page) => page.data) ?? [];
   const total = products.data?.pages[0]?.meta.totalItems ?? 0;
   const columnWidth = (width - screenPadding * 2 - spacing.md) / 2;
-  const hasFilters = Boolean(search || category || featured || inStock);
+  const filterCount = activeCount(filters);
+  const hasFilters = Boolean(search) || filterCount > 0;
+  const update = (patch: Partial<ProductFilters>) => setFilters((current) => ({ ...current, ...patch }));
 
   const clearFilters = () => {
     setText("");
     setSearch("");
-    setCategory(undefined);
-    setFeatured(false);
-    setInStock(false);
-    router.setParams({ category: undefined, featured: undefined, q: undefined, focus: undefined });
+    setFilters((current) => ({ ...EMPTY_FILTERS, sortIndex: current.sortIndex }));
+    router.setParams({ category: undefined, featured: undefined, brand: undefined, q: undefined, focus: undefined });
   };
 
   const chooseSort = () => {
-    const labels = SORTS.map((option) => option.label);
+    const labels = SORTS.map((option) => t(option.labelKey));
     if (Platform.OS === "ios") {
       ActionSheetIOS.showActionSheetWithOptions(
-        { options: [...labels, "Cancel"], cancelButtonIndex: labels.length, title: "Sort by" },
-        (index) => index < labels.length && setSortIndex(index),
+        { options: [...labels, t("common.cancel")], cancelButtonIndex: labels.length, title: t("shop.sortBy") },
+        (index) => index < labels.length && update({ sortIndex: index }),
       );
     } else {
-      Alert.alert("Sort by", undefined, [
-        ...labels.map((label, index) => ({ text: label, onPress: () => setSortIndex(index) })),
-        { text: "Cancel", style: "cancel" as const },
+      Alert.alert(t("shop.sortBy"), undefined, [
+        ...labels.map((label, index) => ({ text: label, onPress: () => update({ sortIndex: index }) })),
+        { text: t("common.cancel"), style: "cancel" as const },
       ]);
     }
   };
 
-  const flatCategories = flatten(categories.data ?? []);
+  // Removable chips describing each active filter.
+  const categoryName = flatten(categories.data ?? []).find((item) => item.slug === filters.categorySlug)?.name;
+  const brandNames = (brands.data ?? []).filter((brand) => filters.brandIds.includes(brand.id) || brand.slug === filters.brandSlug).map((brand) => brand.name);
+  const priceLabel =
+    filters.minPrice !== undefined && filters.maxPrice !== undefined
+      ? `${money(filters.minPrice)} – ${money(filters.maxPrice)}`
+      : filters.minPrice !== undefined
+        ? t("shop.priceFrom", { amount: money(filters.minPrice) })
+        : filters.maxPrice !== undefined
+          ? t("shop.priceUpTo", { amount: money(filters.maxPrice) })
+          : null;
+  const activeChips = [
+    filters.categorySlug ? { key: "category", label: categoryName ?? filters.categorySlug, clear: () => update({ categorySlug: undefined }) } : null,
+    brandNames.length ? { key: "brand", label: brandNames.length > 2 ? t.plural("shop.brands", brandNames.length) : brandNames.join(", "), clear: () => update({ brandIds: [], brandSlug: undefined }) } : null,
+    priceLabel ? { key: "price", label: priceLabel, clear: () => update({ minPrice: undefined, maxPrice: undefined }) } : null,
+    filters.featured ? { key: "featured", label: t("common.featured"), clear: () => update({ featured: false }) } : null,
+  ].filter((chip) => chip !== null);
 
   const header = (
     <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
@@ -133,40 +147,35 @@ export default function SearchScreen() {
           ref={inputRef}
           value={text}
           onChangeText={setText}
-          placeholder="Search products"
+          placeholder={t("shop.searchProducts")}
           placeholderTextColor={colors.textSubtle}
           returnKeyType="search"
           autoCorrect={false}
           onSubmitEditing={() => setSearch(text.trim())}
           style={[typography.body, { flex: 1, color: colors.text }]}
-          accessibilityLabel="Search products"
+          accessibilityLabel={t("shop.searchProducts")}
         />
         {text ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={10} onPress={() => setText("")}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t("shop.clearSearch")} hitSlop={10} onPress={() => setText("")}>
             <Ionicons name="close-circle" size={18} color={colors.textSubtle} />
           </Pressable>
         ) : null}
       </View>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: screenPadding, gap: spacing.sm }}>
-        <Chip label={sort.label} icon="swap-vertical" onPress={chooseSort} />
-        <Chip label="In stock" selected={inStock} onPress={() => setInStock((value) => !value)} />
-        <Chip label="Featured" selected={featured} onPress={() => setFeatured((value) => !value)} />
-        <Chip label="All" selected={!category} onPress={() => setCategory(undefined)} />
-        {flatCategories.map((item) => (
-          <Chip
-            key={item.id}
-            label={item.depth ? `· ${item.name}` : item.name}
-            selected={category === item.slug}
-            onPress={() => setCategory(category === item.slug ? undefined : item.slug)}
-          />
+        <Chip label={filterCount ? t("shop.filtersCount", { count: filterCount }) : t("shop.filters")} icon="options-outline" selected={filterCount > 0} onPress={() => setSheetOpen(true)} />
+        <Chip label={t(sort.labelKey)} icon="swap-vertical" onPress={chooseSort} />
+        <Chip label={t("common.inStock")} selected={filters.inStock} onPress={() => update({ inStock: !filters.inStock })} />
+        <Chip label={t("common.onSale")} selected={filters.onSale} onPress={() => update({ onSale: !filters.onSale })} />
+        {activeChips.map((chip) => (
+          <Chip key={chip.key} label={chip.label} icon="close" selected onPress={chip.clear} />
         ))}
       </ScrollView>
 
       {products.data ? (
         <View style={{ paddingHorizontal: screenPadding, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
           <Text variant="footnote" tone="muted">
-            {total} {total === 1 ? "product" : "products"}
+            {t.plural("shop.productCount", total)}
           </Text>
           {products.isFetching && !products.isFetchingNextPage ? <ActivityIndicator size="small" color={colors.textSubtle} /> : null}
         </View>
@@ -174,43 +183,61 @@ export default function SearchScreen() {
 
       {products.error && products.data ? (
         <View style={{ paddingHorizontal: screenPadding }}>
-          <InlineNotice message="Couldn't refresh results." onPress={() => products.refetch()} actionLabel="Retry" />
+          <InlineNotice message={t("shop.refreshFailed")} onPress={() => products.refetch()} actionLabel={t("common.retry")} />
         </View>
       ) : null}
     </View>
   );
 
   return (
-    <FlatList
-      data={items}
-      keyExtractor={(item) => item.id}
-      numColumns={2}
-      ListHeaderComponent={header}
-      keyboardDismissMode="on-drag"
-      keyboardShouldPersistTaps="handled"
-      columnWrapperStyle={{ gap: spacing.md, paddingHorizontal: screenPadding }}
-      contentContainerStyle={{ paddingTop: spacing.sm, paddingBottom: spacing.xxl, gap: spacing.xl, flexGrow: 1 }}
-      renderItem={({ item }) => <ProductCard product={item} width={columnWidth} />}
-      onEndReachedThreshold={0.5}
-      onEndReached={() => {
-        if (products.hasNextPage && !products.isFetchingNextPage) void products.fetchNextPage();
-      }}
-      refreshControl={<RefreshControl refreshing={products.isRefetching && !products.isFetchingNextPage} onRefresh={() => void products.refetch()} tintColor={colors.textMuted} />}
-      ListFooterComponent={products.isFetchingNextPage ? <ActivityIndicator style={{ marginTop: spacing.lg }} color={colors.textSubtle} /> : undefined}
-      ListEmptyComponent={
-        products.isLoading ? (
-          <LoadingState />
-        ) : products.error ? (
-          <ErrorState error={products.error} onRetry={() => products.refetch()} />
-        ) : (
-          <EmptyState
-            icon="search-outline"
-            title={hasFilters ? "No matches" : "No products yet"}
-            message={hasFilters ? "Try a different search or remove some filters." : "Check back soon for new arrivals."}
-            action={hasFilters ? <Button title="Clear filters" variant="outline" size="sm" onPress={clearFilters} /> : undefined}
-          />
-        )
-      }
-    />
+    <>
+      <FilterSheet
+        visible={sheetOpen}
+        initial={filters}
+        search={search}
+        categories={categories.data ?? []}
+        brands={brands.data ?? []}
+        onClose={() => setSheetOpen(false)}
+        onApply={(next) => {
+          setFilters(next);
+          setSheetOpen(false);
+        }}
+      />
+      <FlatList
+        data={items}
+        keyExtractor={(item) => item.id}
+        numColumns={2}
+        // Rows are two tall cards: render a few at a time instead of the default 10/21-screen window.
+        initialNumToRender={6}
+        maxToRenderPerBatch={6}
+        windowSize={7}
+        ListHeaderComponent={header}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
+        columnWrapperStyle={{ gap: spacing.md, paddingHorizontal: screenPadding }}
+        contentContainerStyle={{ paddingTop: spacing.sm, paddingBottom: spacing.xxl, gap: spacing.xl, flexGrow: 1 }}
+        renderItem={({ item }) => <ProductCard product={item} width={columnWidth} />}
+        onEndReachedThreshold={0.5}
+        onEndReached={() => {
+          if (products.hasNextPage && !products.isFetchingNextPage) void products.fetchNextPage();
+        }}
+        refreshControl={<RefreshControl refreshing={products.isRefetching && !products.isFetchingNextPage} onRefresh={() => void products.refetch()} tintColor={colors.textMuted} />}
+        ListFooterComponent={products.isFetchingNextPage ? <ActivityIndicator style={{ marginTop: spacing.lg }} color={colors.textSubtle} /> : undefined}
+        ListEmptyComponent={
+          products.isLoading ? (
+            <LoadingState />
+          ) : products.error ? (
+            <ErrorState error={products.error} onRetry={() => products.refetch()} />
+          ) : (
+            <EmptyState
+              icon="search-outline"
+              title={hasFilters ? t("shop.noMatches") : t("shop.noProducts")}
+              message={hasFilters ? t("shop.noMatchesMessage") : t("shop.noProductsMessage")}
+              action={hasFilters ? <Button title={t("shop.clearFilters")} variant="outline" size="sm" onPress={clearFilters} /> : undefined}
+            />
+          )
+        }
+      />
+    </>
   );
 }
