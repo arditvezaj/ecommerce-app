@@ -54,6 +54,22 @@ export interface StoreConfig {
   paymentMethods: PaymentMethod[];
 }
 
+/** Home-screen banner: deal, seasonal sale, giveaway… */
+export interface Promotion {
+  id: string;
+  slug: string;
+  title: string;
+  subtitle: string | null;
+  badge: string | null;
+  ctaLabel: string | null;
+  /** Colour theme key: teal, holiday, night, gold, plum (unknown keys fall back to teal). */
+  theme: string;
+  imageUrl: string | null;
+  link: { type: "NONE" | "CATEGORY" | "BRAND" | "PRODUCT" | "SEARCH" | "FEATURED"; value: string | null };
+  endsAt: string | null;
+  coupon: { code: string; type: "PERCENTAGE" | "FIXED_AMOUNT" | "FREE_SHIPPING"; value: number; minimumOrderValue: number | null } | null;
+}
+
 export interface Category {
   id: string;
   name: string;
@@ -131,10 +147,14 @@ export interface ProductQuery {
   search?: string;
   categorySlug?: string;
   brandId?: string;
+  /** Comma-separated brand ids. */
+  brandIds?: string;
+  brandSlug?: string;
   minPrice?: number;
   maxPrice?: number;
   featured?: boolean;
   inStock?: boolean;
+  onSale?: boolean;
   sortField?: ProductSort;
   sortDirection?: "asc" | "desc";
   page?: number;

@@ -19,6 +19,7 @@ import type {
   Product,
   ProductDetail,
   ProductQuery,
+  Promotion,
   ReviewsPage,
   StoreConfig,
   WishlistItem,
@@ -45,6 +46,8 @@ export const api = {
 
   catalog: {
     config: () => request<StoreConfig>("/store/config", { auth: false }),
+    /** Banner copy comes back in `lang` (falls back to English server-side). */
+    promotions: (lang: string) => request<Promotion[]>("/store/promotions", { auth: false, query: { lang } }),
     categories: () => request<Category[]>("/store/categories", { auth: false }),
     brands: () => request<Brand[]>("/store/brands", { auth: false }),
     products: (query: ProductQuery, signal?: AbortSignal) =>
@@ -122,6 +125,7 @@ export const api = {
 
 export const queryKeys = {
   config: ["config"] as const,
+  promotions: (lang: string) => ["promotions", lang] as const,
   categories: ["categories"] as const,
   brands: ["brands"] as const,
   products: (query: ProductQuery) => ["products", query] as const,

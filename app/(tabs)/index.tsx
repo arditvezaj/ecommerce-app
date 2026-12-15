@@ -1,9 +1,12 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
-import { FlatList, Pressable, RefreshControl, ScrollView, useWindowDimensions, View } from "react-native";
+import { FlatList, Platform, Pressable, RefreshControl, ScrollView, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { Image } from "expo-image";
+
+import { PromoCarousel } from "@/components/home/PromoCarousel";
 import { ProductCard } from "@/components/product/ProductCard";
 import { IconButton } from "@/components/ui/Button";
 import { RemoteImage } from "@/components/ui/RemoteImage";
@@ -14,6 +17,7 @@ import { useStoreConfig } from "@/hooks/useStore";
 import { useTheme } from "@/hooks/useTheme";
 import { api, queryKeys } from "@/lib/api/store";
 import type { Category } from "@/lib/api/types";
+import { useI18n, useT } from "@/lib/i18n";
 import { useAuth } from "@/providers/AuthProvider";
 
 const FEATURED = { featured: true, pageSize: 10 } as const;
@@ -25,13 +29,16 @@ export default function HomeScreen() {
   const { width } = useWindowDimensions();
   const { customer } = useAuth();
   const config = useStoreConfig();
+  const { t, language } = useI18n();
+  const promotions = useQuery({ queryKey: queryKeys.promotions(language), queryFn: () => api.catalog.promotions(language) });
   const categories = useQuery({ queryKey: queryKeys.categories, queryFn: api.catalog.categories });
   const featured = useQuery({ queryKey: queryKeys.products(FEATURED), queryFn: () => api.catalog.products(FEATURED) });
   const newest = useQuery({ queryKey: queryKeys.products(NEWEST), queryFn: () => api.catalog.products(NEWEST) });
 
-  const refreshing = categories.isRefetching || featured.isRefetching || newest.isRefetching;
+  const refreshing = promotions.isRefetching || categories.isRefetching || featured.isRefetching || newest.isRefetching;
   const refresh = () => {
     void config.refetch();
+    void promotions.refetch();
     void categories.refetch();
     void featured.refetch();
     void newest.refetch();
@@ -48,28 +55,30 @@ export default function HomeScreen() {
 
   return (
     <ScrollView
-      contentContainerStyle={{ paddingTop: insets.top + spacing.sm, paddingBottom: spacing.xxl, gap: spacing.xl }}
+      // iOS native tabs already inset the first scroll view for the status bar.
+      contentContainerStyle={{ paddingTop: (Platform.OS === "ios" ? 0 : insets.top) + spacing.sm, paddingBottom: spacing.xxl, gap: spacing.xl }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.textMuted} />}
     >
       {/* Header */}
       <View style={{ paddingHorizontal: screenPadding, flexDirection: "row", alignItems: "center", gap: spacing.md }}>
+        <StoreLogo uri={config.data?.storeLogoUrl} />
         <View style={{ flex: 1 }}>
           <Text variant="subhead" tone="muted">
-            {firstName ? `Hi, ${firstName}` : "Welcome"}
+            {firstName ? t("home.greeting", { name: firstName }) : t("nav.welcome")}
           </Text>
           <Text variant="display" numberOfLines={1}>
-            {config.data?.storeName ?? "Shop"}
+            {config.data?.storeName ?? t("nav.shop")}
           </Text>
         </View>
         {customer ? (
-          <IconButton icon="notifications-outline" label="Notifications" onPress={() => router.push("/notifications")} filled />
+          <IconButton icon="notifications-outline" label={t("nav.notifications")} onPress={() => router.push("/notifications")} filled />
         ) : null}
       </View>
 
       {/* Search entry */}
       <Pressable
         accessibilityRole="search"
-        accessibilityLabel="Search products"
+        accessibilityLabel={t("shop.searchProducts")}
         onPress={() => router.push({ pathname: "/search", params: { focus: "1" } })}
         style={({ pressed }) => ({
           marginHorizontal: screenPadding,
@@ -86,19 +95,22 @@ export default function HomeScreen() {
         })}
       >
         <Ionicons name="search" size={18} color={colors.textSubtle} />
-        <Text tone="subtle">Search products, brands…</Text>
+        <Text tone="subtle">{t("home.searchHint")}</Text>
       </Pressable>
+
+      {/* Deals, seasonal sales, giveaways */}
+      {promotions.data && promotions.data.length > 0 ? <PromoCarousel promotions={promotions.data} /> : null}
 
       {newest.error && newest.data ? (
         <View style={{ paddingHorizontal: screenPadding }}>
-          <InlineNotice message="Couldn't refresh. Showing saved results." onPress={refresh} actionLabel="Retry" />
+          <InlineNotice message={t("home.refreshFailed")} onPress={refresh} actionLabel={t("common.retry")} />
         </View>
       ) : null}
 
       {/* Categories */}
       {categories.data && categories.data.length > 0 ? (
         <View style={{ gap: spacing.md }}>
-          <SectionHeader title="Categories" onSeeAll={() => router.push("/search")} />
+          <SectionHeader title={t("home.categories")} onSeeAll={() => router.push("/search")} />
           <FlatList
             horizontal
             data={categories.data}
@@ -113,7 +125,7 @@ export default function HomeScreen() {
       {/* Featured */}
       {featuredItems.length > 0 ? (
         <View style={{ gap: spacing.md }}>
-          <SectionHeader title="Featured" onSeeAll={() => router.push({ pathname: "/search", params: { featured: "1" } })} />
+          <SectionHeader title={t("common.featured")} onSeeAll={() => router.push({ pathname: "/search", params: { featured: "1" } })} />
           <FlatList
             horizontal
             data={featuredItems}
@@ -127,11 +139,11 @@ export default function HomeScreen() {
 
       {/* New arrivals */}
       <View style={{ gap: spacing.md }}>
-        <SectionHeader title="New arrivals" onSeeAll={() => router.push("/search")} />
+        <SectionHeader title={t("home.newArrivals")} onSeeAll={() => router.push("/search")} />
         {newest.isLoading ? (
           <LoadingState />
         ) : newest.data && newest.data.data.length === 0 ? (
-          <EmptyState icon="storefront-outline" title="No products yet" message="New products will show up here as soon as they're added." />
+          <EmptyState icon="storefront-outline" title={t("home.noProducts")} message={t("home.noProductsMessage")} />
         ) : (
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.md, paddingHorizontal: screenPadding, rowGap: spacing.xl }}>
             {newest.data?.data.map((product) => (
@@ -144,14 +156,30 @@ export default function HomeScreen() {
   );
 }
 
+/** The store's own logo from settings, or the bundled app mark. */
+function StoreLogo({ uri }: { uri: string | null | undefined }) {
+  const t = useT();
+  const { colors } = useTheme();
+  const size = 44;
+  if (uri) {
+    return <RemoteImage uri={uri} alt={t("home.storeLogo")} style={{ width: size, height: size, borderRadius: radius.md }} iconSize={18} contentFit="contain" />;
+  }
+  return (
+    <View style={{ width: size, height: size, borderRadius: radius.md, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center" }}>
+      <Image source={require("@/assets/images/logo.png")} style={{ width: 28, height: 28 }} tintColor={colors.accent} accessibilityLabel={t("home.storeLogo")} />
+    </View>
+  );
+}
+
 function SectionHeader({ title, onSeeAll }: { title: string; onSeeAll?: () => void }) {
+  const t = useT();
   return (
     <View style={{ paddingHorizontal: screenPadding, flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" }}>
       <Text variant="title">{title}</Text>
       {onSeeAll ? (
         <Pressable accessibilityRole="button" hitSlop={10} onPress={onSeeAll}>
           <Text variant="footnote" tone="muted" style={{ fontWeight: "600" }}>
-            See all
+            {t("common.seeAll")}
           </Text>
         </Pressable>
       ) : null}
@@ -160,11 +188,12 @@ function SectionHeader({ title, onSeeAll }: { title: string; onSeeAll?: () => vo
 }
 
 function CategoryTile({ category }: { category: Category }) {
+  const t = useT();
   const { colors } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${category.name}, ${category.productCount} products`}
+      accessibilityLabel={t.plural("home.categoryLabel", category.productCount, { name: category.name })}
       onPress={() => router.push({ pathname: "/search", params: { category: category.slug } })}
       style={({ pressed }) => ({ width: 84, alignItems: "center", gap: spacing.sm, opacity: pressed ? 0.7 : 1 })}
     >
