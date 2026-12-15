@@ -9,9 +9,11 @@ import { TextField } from "@/components/ui/TextField";
 import { screenPadding, spacing } from "@/constants/theme";
 import { useBottomPadding } from "@/hooks/useBottomPadding";
 import { errorMessage } from "@/lib/api/client";
+import { useT } from "@/lib/i18n";
 import { useAuth } from "@/providers/AuthProvider";
 
 export default function SignInScreen() {
+  const t = useT();
   const bottomPadding = useBottomPadding();
   const { signIn } = useAuth();
   const [email, setEmail] = useState("");
@@ -37,13 +39,13 @@ export default function SignInScreen() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <ScrollView contentContainerStyle={{ padding: screenPadding, paddingTop: spacing.xl, gap: spacing.xl, paddingBottom: bottomPadding }} keyboardShouldPersistTaps="handled">
         <View style={{ gap: spacing.xs }}>
-          <Text variant="display">Welcome back</Text>
-          <Text tone="muted">Sign in to check out, track orders and sync your cart.</Text>
+          <Text variant="display">{t("auth.welcomeBack")}</Text>
+          <Text tone="muted">{t("auth.signInSubtitle")}</Text>
         </View>
 
         <View style={{ gap: spacing.lg }}>
           <TextField
-            label="Email"
+            label={t("common.email")}
             icon="mail-outline"
             value={email}
             onChangeText={setEmail}
@@ -54,7 +56,7 @@ export default function SignInScreen() {
             returnKeyType="next"
           />
           <TextField
-            label="Password"
+            label={t("common.password")}
             icon="lock-closed-outline"
             password
             value={password}
@@ -68,13 +70,13 @@ export default function SignInScreen() {
 
         {error ? <InlineNotice message={error} /> : null}
 
-        <Button title="Sign in" size="lg" fullWidth loading={busy} disabled={!email.trim() || !password} onPress={submit} />
+        <Button title={t("common.signIn")} size="lg" fullWidth loading={busy} disabled={!email.trim() || !password} onPress={submit} />
 
         <View style={{ alignItems: "center", gap: spacing.xs }}>
           <Text variant="subhead" tone="muted">
-            New here?
+            {t("auth.newHere")}
           </Text>
-          <Button title="Create an account" variant="ghost" onPress={() => router.replace("/auth/sign-up")} />
+          <Button title={t("auth.createAnAccount")} variant="ghost" onPress={() => router.replace("/auth/sign-up")} />
         </View>
       </ScrollView>
     </KeyboardAvoidingView>

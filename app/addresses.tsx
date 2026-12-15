@@ -12,31 +12,33 @@ import { errorMessage } from "@/lib/api/client";
 import { api, queryKeys } from "@/lib/api/store";
 import type { Address } from "@/lib/api/types";
 import { formatAddress } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 
 export default function AddressesScreen() {
+  const t = useT();
   const bottomPadding = useBottomPadding();
   const { colors } = useTheme();
   const queryClient = useQueryClient();
   const addresses = useQuery({ queryKey: queryKeys.addresses, queryFn: api.addresses.list });
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.addresses });
 
-  const setDefault = useMutation({ mutationFn: api.addresses.setDefault, onSuccess: refresh, onError: (e) => Alert.alert("Addresses", errorMessage(e)) });
-  const remove = useMutation({ mutationFn: api.addresses.remove, onSuccess: refresh, onError: (e) => Alert.alert("Addresses", errorMessage(e)) });
+  const setDefault = useMutation({ mutationFn: api.addresses.setDefault, onSuccess: refresh, onError: (e) => Alert.alert(t("nav.addresses"), errorMessage(e)) });
+  const remove = useMutation({ mutationFn: api.addresses.remove, onSuccess: refresh, onError: (e) => Alert.alert(t("nav.addresses"), errorMessage(e)) });
 
   const openActions = (address: Address) =>
     Alert.alert(address.label || address.name, formatAddress(address), [
-      { text: "Edit", onPress: () => router.push({ pathname: "/addresses/edit", params: { id: address.id } }) },
-      ...(address.isDefault ? [] : [{ text: "Set as default", onPress: () => setDefault.mutate(address.id) }]),
+      { text: t("common.edit"), onPress: () => router.push({ pathname: "/addresses/edit", params: { id: address.id } }) },
+      ...(address.isDefault ? [] : [{ text: t("addresses.setDefault"), onPress: () => setDefault.mutate(address.id) }]),
       {
-        text: "Delete",
+        text: t("common.delete"),
         style: "destructive" as const,
         onPress: () =>
-          Alert.alert("Delete address?", undefined, [
-            { text: "Cancel", style: "cancel" },
-            { text: "Delete", style: "destructive", onPress: () => remove.mutate(address.id) },
+          Alert.alert(t("addresses.deleteTitle"), undefined, [
+            { text: t("common.cancel"), style: "cancel" },
+            { text: t("common.delete"), style: "destructive", onPress: () => remove.mutate(address.id) },
           ]),
       },
-      { text: "Cancel", style: "cancel" as const },
+      { text: t("common.cancel"), style: "cancel" as const },
     ]);
 
   if (addresses.data === undefined) {
@@ -45,7 +47,7 @@ export default function AddressesScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ headerRight: () => <IconButton icon="add" label="Add address" onPress={() => router.push("/addresses/edit")} /> }} />
+      <Stack.Screen options={{ headerRight: () => <IconButton icon="add" label={t("addresses.addAddress")} onPress={() => router.push("/addresses/edit")} /> }} />
       <FlatList
         data={addresses.data}
         keyExtractor={(item) => item.id}
@@ -58,7 +60,7 @@ export default function AddressesScreen() {
                 <Text variant="headline">{item.label || item.name}</Text>
                 {item.isDefault ? (
                   <Text variant="caption" tone="accent" style={{ fontWeight: "700" }}>
-                    DEFAULT
+                    {t("addresses.defaultBadge")}
                   </Text>
                 ) : null}
               </View>
@@ -72,15 +74,15 @@ export default function AddressesScreen() {
                 </Text>
               ) : null}
             </View>
-            <IconButton icon="ellipsis-horizontal" label={`Options for ${item.label || item.name}`} onPress={() => openActions(item)} />
+            <IconButton icon="ellipsis-horizontal" label={t("addresses.optionsFor", { name: item.label || item.name })} onPress={() => openActions(item)} />
           </View>
         )}
         ListEmptyComponent={
           <EmptyState
             icon="location-outline"
-            title="No saved addresses"
-            message="Save an address to check out faster."
-            action={<Button title="Add address" icon="add" onPress={() => router.push("/addresses/edit")} />}
+            title={t("addresses.emptyTitle")}
+            message={t("addresses.emptyMessage")}
+            action={<Button title={t("addresses.addAddress")} icon="add" onPress={() => router.push("/addresses/edit")} />}
           />
         }
       />

@@ -5,6 +5,7 @@ import { View } from "react-native";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/States";
 import { spacing } from "@/constants/theme";
+import { useT } from "@/lib/i18n";
 
 /** Shown in place of customer-only screens while signed out. */
 export function SignInPrompt({
@@ -16,6 +17,7 @@ export function SignInPrompt({
   title: string;
   message: string;
 }) {
+  const t = useT();
   return (
     <EmptyState
       icon={icon}
@@ -23,8 +25,8 @@ export function SignInPrompt({
       message={message}
       action={
         <View style={{ gap: spacing.sm, alignItems: "stretch", minWidth: 220 }}>
-          <Button title="Sign in" onPress={() => router.push("/auth/sign-in")} />
-          <Button title="Create account" variant="ghost" onPress={() => router.push("/auth/sign-up")} />
+          <Button title={t("common.signIn")} onPress={() => router.push("/auth/sign-in")} />
+          <Button title={t("common.createAccount")} variant="ghost" onPress={() => router.push("/auth/sign-up")} />
         </View>
       }
     />

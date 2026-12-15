@@ -2,14 +2,16 @@ import { router } from "expo-router";
 
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/States";
+import { useT } from "@/lib/i18n";
 
 export default function NotFoundScreen() {
+  const t = useT();
   return (
     <EmptyState
       icon="compass-outline"
-      title="This page doesn't exist"
-      message="The link may be broken or the page may have moved."
-      action={<Button title="Go to home" onPress={() => router.replace("/")} />}
+      title={t("ui.notFoundTitle")}
+      message={t("ui.notFoundMessage")}
+      action={<Button title={t("ui.goHome")} onPress={() => router.replace("/")} />}
     />
   );
 }

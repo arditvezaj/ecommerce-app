@@ -9,11 +9,13 @@ import { TextField } from "@/components/ui/TextField";
 import { screenPadding, spacing } from "@/constants/theme";
 import { useBottomPadding } from "@/hooks/useBottomPadding";
 import { errorMessage } from "@/lib/api/client";
+import { useT } from "@/lib/i18n";
 import { useAuth } from "@/providers/AuthProvider";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function SignUpScreen() {
+  const t = useT();
   const bottomPadding = useBottomPadding();
   const { signUp } = useAuth();
   const [name, setName] = useState("");
@@ -25,9 +27,9 @@ export default function SignUpScreen() {
   const [busy, setBusy] = useState(false);
 
   const errors = {
-    name: !name.trim() ? "Enter your name" : null,
-    email: !EMAIL.test(email.trim()) ? "Enter a valid email" : null,
-    password: password.length < 8 ? "At least 8 characters" : null,
+    name: !name.trim() ? t("auth.enterName") : null,
+    email: !EMAIL.test(email.trim()) ? t("auth.enterValidEmail") : null,
+    password: password.length < 8 ? t("auth.minLength") : null,
   };
   const valid = !errors.name && !errors.email && !errors.password;
 
@@ -50,14 +52,14 @@ export default function SignUpScreen() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <ScrollView contentContainerStyle={{ padding: screenPadding, paddingTop: spacing.xl, gap: spacing.xl, paddingBottom: bottomPadding }} keyboardShouldPersistTaps="handled">
         <View style={{ gap: spacing.xs }}>
-          <Text variant="display">Create account</Text>
-          <Text tone="muted">It takes less than a minute.</Text>
+          <Text variant="display">{t("common.createAccount")}</Text>
+          <Text tone="muted">{t("auth.signUpSubtitle")}</Text>
         </View>
 
         <View style={{ gap: spacing.lg }}>
-          <TextField label="Full name" icon="person-outline" value={name} onChangeText={setName} autoComplete="name" textContentType="name" error={touched ? errors.name : null} maxLength={120} />
+          <TextField label={t("auth.fullName")} icon="person-outline" value={name} onChangeText={setName} autoComplete="name" textContentType="name" error={touched ? errors.name : null} maxLength={120} />
           <TextField
-            label="Email"
+            label={t("common.email")}
             icon="mail-outline"
             value={email}
             onChangeText={setEmail}
@@ -67,16 +69,16 @@ export default function SignUpScreen() {
             textContentType="emailAddress"
             error={touched ? errors.email : null}
           />
-          <TextField label="Phone (optional)" icon="call-outline" value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" maxLength={40} />
+          <TextField label={t("auth.phoneOptional")} icon="call-outline" value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" maxLength={40} />
           <TextField
-            label="Password"
+            label={t("common.password")}
             icon="lock-closed-outline"
             password
             value={password}
             onChangeText={setPassword}
             autoComplete="new-password"
             textContentType="newPassword"
-            hint="At least 8 characters"
+            hint={t("auth.minLength")}
             error={touched ? errors.password : null}
             onSubmitEditing={submit}
           />
@@ -84,13 +86,13 @@ export default function SignUpScreen() {
 
         {error ? <InlineNotice message={error} /> : null}
 
-        <Button title="Create account" size="lg" fullWidth loading={busy} onPress={submit} />
+        <Button title={t("common.createAccount")} size="lg" fullWidth loading={busy} onPress={submit} />
 
         <View style={{ alignItems: "center", gap: spacing.xs }}>
           <Text variant="subhead" tone="muted">
-            Already have an account?
+            {t("auth.haveAccount")}
           </Text>
-          <Button title="Sign in" variant="ghost" onPress={() => router.replace("/auth/sign-in")} />
+          <Button title={t("common.signIn")} variant="ghost" onPress={() => router.replace("/auth/sign-in")} />
         </View>
       </ScrollView>
     </KeyboardAvoidingView>

@@ -11,9 +11,11 @@ import { screenPadding, spacing } from "@/constants/theme";
 import { useBottomPadding } from "@/hooks/useBottomPadding";
 import { errorMessage } from "@/lib/api/client";
 import { api } from "@/lib/api/store";
+import { useT } from "@/lib/i18n";
 import { useAuth } from "@/providers/AuthProvider";
 
 export default function DeleteAccountScreen() {
+  const t = useT();
   const bottomPadding = useBottomPadding();
   const { forgetSession } = useAuth();
   const [password, setPassword] = useState("");
@@ -23,28 +25,28 @@ export default function DeleteAccountScreen() {
     onSuccess: async () => {
       await forgetSession();
       router.dismissAll();
-      Alert.alert("Account deleted", "Your account and personal data have been removed.");
+      Alert.alert(t("account.accountDeleted"), t("account.accountDeletedMessage"));
     },
   });
 
   const confirm = () =>
-    Alert.alert("Delete your account?", "This can't be undone.", [
-      { text: "Cancel", style: "cancel" },
-      { text: "Delete", style: "destructive", onPress: () => remove.mutate() },
+    Alert.alert(t("account.deleteConfirmTitle"), t("account.deleteConfirmMessage"), [
+      { text: t("common.cancel"), style: "cancel" },
+      { text: t("common.delete"), style: "destructive", onPress: () => remove.mutate() },
     ]);
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <ScrollView contentContainerStyle={{ padding: screenPadding, gap: spacing.lg, paddingBottom: bottomPadding }} keyboardShouldPersistTaps="handled">
         <View style={{ gap: spacing.sm }}>
-          <Text variant="title">We’re sorry to see you go</Text>
-          <Text tone="muted">Deleting your account permanently removes:</Text>
-          <Text tone="muted">{"•  Your profile, saved addresses and wishlist\n•  Your cart and notifications\n•  Your name on any reviews you wrote"}</Text>
-          <Text tone="muted">Order records are kept for accounting, without your personal details.</Text>
+          <Text variant="title">{t("account.deleteTitle")}</Text>
+          <Text tone="muted">{t("account.deleteRemoves")}</Text>
+          <Text tone="muted">{t("account.deleteList")}</Text>
+          <Text tone="muted">{t("account.ordersKept")}</Text>
         </View>
-        <TextField label="Enter your password to confirm" password value={password} onChangeText={setPassword} autoComplete="current-password" textContentType="password" />
+        <TextField label={t("account.deletePasswordLabel")} password value={password} onChangeText={setPassword} autoComplete="current-password" textContentType="password" />
         {remove.error ? <InlineNotice message={errorMessage(remove.error)} /> : null}
-        <Button title="Delete my account" variant="danger" size="lg" fullWidth disabled={!password} loading={remove.isPending} onPress={confirm} />
+        <Button title={t("account.deleteMyAccount")} variant="danger" size="lg" fullWidth disabled={!password} loading={remove.isPending} onPress={confirm} />
       </ScrollView>
     </KeyboardAvoidingView>
   );

@@ -13,6 +13,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { errorMessage } from "@/lib/api/client";
 import { api, queryKeys } from "@/lib/api/store";
 import type { Address, AddressInput } from "@/lib/api/types";
+import { useT } from "@/lib/i18n";
 import { useAuth } from "@/providers/AuthProvider";
 
 type Form = Record<"label" | "name" | "phone" | "line1" | "line2" | "city" | "region" | "postalCode" | "country", string>;
@@ -31,6 +32,7 @@ export default function EditAddressScreen() {
 }
 
 function AddressForm({ existing }: { existing?: Address }) {
+  const t = useT();
   const id = existing?.id;
   const { colors } = useTheme();
   const bottomPadding = useBottomPadding();
@@ -78,38 +80,38 @@ function AddressForm({ existing }: { existing?: Address }) {
   });
 
   const set = (key: keyof Form) => (value: string) => setForm((current) => ({ ...current, [key]: value }));
-  const required = (key: keyof Form, min = 1) => (touched && form[key].trim().length < min ? "Required" : null);
+  const required = (key: keyof Form, min = 1) => (touched && form[key].trim().length < min ? t("common.required") : null);
   const valid = form.name.trim() && form.line1.trim() && form.city.trim() && form.country.trim().length >= 2;
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <Stack.Screen options={{ title: id ? "Edit address" : "New address" }} />
+      <Stack.Screen options={{ title: id ? t("addresses.editTitle") : t("addresses.newTitle") }} />
       <ScrollView contentContainerStyle={{ padding: screenPadding, gap: spacing.lg, paddingBottom: bottomPadding }} keyboardShouldPersistTaps="handled">
-        <TextField label="Label (optional)" placeholder="Home, Work…" value={form.label} onChangeText={set("label")} maxLength={60} />
-        <TextField label="Full name" value={form.name} onChangeText={set("name")} autoComplete="name" textContentType="name" error={required("name")} maxLength={120} />
-        <TextField label="Phone (optional)" value={form.phone} onChangeText={set("phone")} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" maxLength={40} />
-        <TextField label="Address" placeholder="Street and number" value={form.line1} onChangeText={set("line1")} autoComplete="street-address" textContentType="streetAddressLine1" error={required("line1")} maxLength={200} />
-        <TextField label="Apartment, suite (optional)" value={form.line2} onChangeText={set("line2")} textContentType="streetAddressLine2" maxLength={200} />
+        <TextField label={t("addresses.label")} placeholder={t("addresses.labelPlaceholder")} value={form.label} onChangeText={set("label")} maxLength={60} />
+        <TextField label={t("addresses.fullName")} value={form.name} onChangeText={set("name")} autoComplete="name" textContentType="name" error={required("name")} maxLength={120} />
+        <TextField label={t("addresses.phoneOptional")} value={form.phone} onChangeText={set("phone")} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" maxLength={40} />
+        <TextField label={t("addresses.line1")} placeholder={t("addresses.line1Placeholder")} value={form.line1} onChangeText={set("line1")} autoComplete="street-address" textContentType="streetAddressLine1" error={required("line1")} maxLength={200} />
+        <TextField label={t("addresses.line2")} value={form.line2} onChangeText={set("line2")} textContentType="streetAddressLine2" maxLength={200} />
         <View style={{ flexDirection: "row", gap: spacing.md }}>
           <View style={{ flex: 1 }}>
-            <TextField label="Postal code" value={form.postalCode} onChangeText={set("postalCode")} autoComplete="postal-code" textContentType="postalCode" maxLength={20} />
+            <TextField label={t("addresses.postalCode")} value={form.postalCode} onChangeText={set("postalCode")} autoComplete="postal-code" textContentType="postalCode" maxLength={20} />
           </View>
           <View style={{ flex: 1.4 }}>
-            <TextField label="City" value={form.city} onChangeText={set("city")} textContentType="addressCity" error={required("city")} maxLength={120} />
+            <TextField label={t("addresses.city")} value={form.city} onChangeText={set("city")} textContentType="addressCity" error={required("city")} maxLength={120} />
           </View>
         </View>
-        <TextField label="State / region (optional)" value={form.region} onChangeText={set("region")} textContentType="addressState" maxLength={120} />
-        <TextField label="Country" value={form.country} onChangeText={set("country")} autoComplete="country" textContentType="countryName" error={required("country", 2)} maxLength={56} />
+        <TextField label={t("addresses.region")} value={form.region} onChangeText={set("region")} textContentType="addressState" maxLength={120} />
+        <TextField label={t("addresses.country")} value={form.country} onChangeText={set("country")} autoComplete="country" textContentType="countryName" error={required("country", 2)} maxLength={56} />
 
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: spacing.xs }}>
-          <Text>Use as default address</Text>
+          <Text>{t("addresses.useAsDefault")}</Text>
           <Switch value={isDefault} onValueChange={setIsDefault} trackColor={{ true: colors.accent }} disabled={existing?.isDefault} />
         </View>
 
         {save.error ? <InlineNotice message={errorMessage(save.error)} /> : null}
 
         <Button
-          title={id ? "Save changes" : "Save address"}
+          title={id ? t("common.saveChanges") : t("addresses.saveAddress")}
           size="lg"
           fullWidth
           loading={save.isPending}

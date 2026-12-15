@@ -11,21 +11,25 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
 import { Text } from "@/components/ui/Text";
 import { radius, screenPadding, spacing } from "@/constants/theme";
 import { useBottomPadding } from "@/hooks/useBottomPadding";
-import { formatDate, useMoney } from "@/hooks/useStore";
+import { useFormatDate, useMoney } from "@/hooks/useStore";
 import { useTheme } from "@/hooks/useTheme";
 import { api, queryKeys } from "@/lib/api/store";
 import type { Order, OrderStatus } from "@/lib/api/types";
+import { useT, type TranslationKey } from "@/lib/i18n";
 
-const FILTERS: { label: string; status?: OrderStatus }[] = [
-  { label: "All" },
-  { label: "Pending", status: "pending" },
-  { label: "Processing", status: "processing" },
-  { label: "Shipped", status: "shipped" },
-  { label: "Delivered", status: "delivered" },
-  { label: "Cancelled", status: "cancelled" },
-];
+const STATUS_LABELS: Record<OrderStatus, TranslationKey> = {
+  pending: "ui.statusPending",
+  processing: "ui.statusProcessing",
+  shipped: "ui.statusShipped",
+  delivered: "ui.statusDelivered",
+  cancelled: "ui.statusCancelled",
+  refunded: "ui.statusRefunded",
+};
+
+const FILTERS: (OrderStatus | undefined)[] = [undefined, "pending", "processing", "shipped", "delivered", "cancelled"];
 
 export default function OrdersScreen() {
+  const t = useT();
   const bottomPadding = useBottomPadding();
   const { colors } = useTheme();
   const [status, setStatus] = useState<OrderStatus | undefined>();
@@ -47,7 +51,7 @@ export default function OrdersScreen() {
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm, paddingBottom: spacing.sm }} style={{ marginHorizontal: -screenPadding }}>
           <View style={{ width: screenPadding - spacing.sm }} />
           {FILTERS.map((filter) => (
-            <Chip key={filter.label} label={filter.label} selected={status === filter.status} onPress={() => setStatus(filter.status)} />
+            <Chip key={filter ?? "all"} label={filter ? t(STATUS_LABELS[filter]) : t("orders.filterAll")} selected={status === filter} onPress={() => setStatus(filter)} />
           ))}
           <View style={{ width: screenPadding - spacing.sm }} />
         </ScrollView>
@@ -64,9 +68,9 @@ export default function OrdersScreen() {
         ) : (
           <EmptyState
             icon="receipt-outline"
-            title={status ? `No ${status} orders` : "No orders yet"}
-            message={status ? "Try another filter." : "When you place an order, you can track it here."}
-            action={status ? undefined : <Button title="Start shopping" variant="outline" size="sm" onPress={() => router.navigate("/search")} />}
+            title={status ? t("orders.emptyFilteredTitle", { status: t(STATUS_LABELS[status]) }) : t("orders.emptyTitle")}
+            message={status ? t("orders.emptyFilteredMessage") : t("orders.emptyMessage")}
+            action={status ? undefined : <Button title={t("orders.startShopping")} variant="outline" size="sm" onPress={() => router.navigate("/search")} />}
           />
         )
       }
@@ -75,13 +79,16 @@ export default function OrdersScreen() {
 }
 
 function OrderCard({ order }: { order: Order }) {
+  const t = useT();
+  const formatDate = useFormatDate();
   const { colors } = useTheme();
   const money = useMoney();
   const count = order.items.reduce((sum, item) => sum + item.quantity, 0);
+  const statusKey = STATUS_LABELS[order.status] as TranslationKey | undefined;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Order ${order.orderNumber}, ${order.status}`}
+      accessibilityLabel={t("orders.cardLabel", { number: order.orderNumber, status: statusKey ? t(statusKey) : order.status })}
       onPress={() => router.push({ pathname: "/orders/[id]", params: { id: order.id } })}
       style={({ pressed }) => ({ gap: spacing.md, padding: spacing.lg, borderRadius: radius.lg, borderCurve: "continuous", backgroundColor: colors.surface, opacity: pressed ? 0.85 : 1 })}
     >
@@ -107,7 +114,7 @@ function OrderCard({ order }: { order: Order }) {
         <View style={{ alignItems: "flex-end" }}>
           <Text variant="headline">{money(order.total)}</Text>
           <Text variant="caption" tone="subtle">
-            {count} {count === 1 ? "item" : "items"}
+            {t.plural("orders.itemCount", count)}
           </Text>
         </View>
         <Ionicons name="chevron-forward" size={16} color={colors.textSubtle} />

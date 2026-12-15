@@ -13,13 +13,15 @@ import { useBottomPadding } from "@/hooks/useBottomPadding";
 import { useTheme } from "@/hooks/useTheme";
 import { errorMessage } from "@/lib/api/client";
 import { api, queryKeys } from "@/lib/api/store";
+import { useT, type TranslationKey } from "@/lib/i18n";
 
-const LABELS = ["", "Poor", "Fair", "Good", "Very good", "Excellent"];
+const LABELS: TranslationKey[] = ["reviews.rating1", "reviews.rating2", "reviews.rating3", "reviews.rating4", "reviews.rating5"];
 
 export default function WriteReviewScreen() {
   const bottomPadding = useBottomPadding();
   const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
   const { colors } = useTheme();
+  const t = useT();
   const queryClient = useQueryClient();
   const [rating, setRating] = useState(0);
   const [title, setTitle] = useState("");
@@ -29,7 +31,7 @@ export default function WriteReviewScreen() {
     mutationFn: () => api.reviews.create(id, { rating, title: title.trim() || undefined, comment: comment.trim() }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.myReviews });
-      Alert.alert("Thanks for your review", "It will appear on the product once it's approved.", [{ text: "OK", onPress: () => router.back() }]);
+      Alert.alert(t("reviews.thanksTitle"), t("reviews.thanksMessage"), [{ text: t("common.ok"), onPress: () => router.back() }]);
     },
   });
 
@@ -40,39 +42,39 @@ export default function WriteReviewScreen() {
       <ScrollView contentContainerStyle={{ padding: screenPadding, gap: spacing.xl, paddingBottom: bottomPadding }} keyboardShouldPersistTaps="handled">
         {name ? (
           <Text variant="subhead" tone="muted">
-            Reviewing <Text variant="subhead">{name}</Text>
+            {t("reviews.reviewing")} <Text variant="subhead">{name}</Text>
           </Text>
         ) : null}
 
         <View style={{ alignItems: "center", gap: spacing.sm }}>
           <View style={{ flexDirection: "row", gap: spacing.sm }}>
             {[1, 2, 3, 4, 5].map((star) => (
-              <Pressable key={star} accessibilityRole="button" accessibilityLabel={`${star} star${star > 1 ? "s" : ""}`} hitSlop={4} onPress={() => setRating(star)}>
+              <Pressable key={star} accessibilityRole="button" accessibilityLabel={t.plural("reviews.stars", star)} hitSlop={4} onPress={() => setRating(star)}>
                 <Ionicons name={rating >= star ? "star" : "star-outline"} size={38} color={rating >= star ? colors.star : colors.textSubtle} />
               </Pressable>
             ))}
           </View>
           <Text variant="callout" tone="muted">
-            {rating ? LABELS[rating] : "Tap to rate"}
+            {rating ? t(LABELS[rating - 1]) : t("reviews.tapToRate")}
           </Text>
         </View>
 
-        <TextField label="Title (optional)" value={title} onChangeText={setTitle} maxLength={150} placeholder="Sum it up in a few words" />
+        <TextField label={t("reviews.titleLabel")} value={title} onChangeText={setTitle} maxLength={150} placeholder={t("reviews.titlePlaceholder")} />
         <TextField
-          label="Your review"
+          label={t("reviews.commentLabel")}
           value={comment}
           onChangeText={setComment}
           maxLength={5000}
           multiline
-          placeholder="What did you like or dislike?"
+          placeholder={t("reviews.commentPlaceholder")}
           style={{ minHeight: 120, textAlignVertical: "top" }}
         />
 
         {submit.error ? <InlineNotice message={errorMessage(submit.error)} /> : null}
 
-        <Button title="Submit review" size="lg" fullWidth disabled={!canSubmit} loading={submit.isPending} onPress={() => submit.mutate()} />
+        <Button title={t("reviews.submit")} size="lg" fullWidth disabled={!canSubmit} loading={submit.isPending} onPress={() => submit.mutate()} />
         <Text variant="footnote" tone="subtle" style={{ textAlign: "center" }}>
-          Reviews are checked by our team before they’re published.
+          {t("reviews.moderationNote")}
         </Text>
       </ScrollView>
     </KeyboardAvoidingView>

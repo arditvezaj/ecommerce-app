@@ -8,6 +8,7 @@ import { captureRef } from "react-native-view-shot";
 
 import { Text } from "@/components/ui/Text";
 import { spacing } from "@/constants/theme";
+import { useT } from "@/lib/i18n";
 
 export type CroppedImage = { uri: string; mimeType: string; fileName: string; file?: File };
 
@@ -44,6 +45,7 @@ function limit(base: number, scale: number, crop: number) {
 
 function CropperBody({ source, onCancel, onDone }: { source: Source; onCancel: () => void; onDone: (image: CroppedImage) => void }) {
   const insets = useSafeAreaInsets();
+  const t = useT();
   const { width: screenW } = useWindowDimensions();
   const cropRef = useRef<ComponentRef<typeof View>>(null);
   const [saving, setSaving] = useState(false);
@@ -156,10 +158,10 @@ function CropperBody({ source, onCancel, onDone }: { source: Source; onCancel: (
 
       <View style={{ position: "absolute", top: insets.top + spacing.lg, left: 0, right: 0, alignItems: "center" }} pointerEvents="none">
         <Text variant="headline" style={{ color: "#fff" }}>
-          Move and scale
+          {t("ui.cropTitle")}
         </Text>
         <Text variant="footnote" style={{ color: "rgba(255,255,255,0.7)", marginTop: spacing.xs }}>
-          Pinch to zoom in or out · drag to move
+          {t("ui.cropHint")}
         </Text>
       </View>
 
@@ -176,9 +178,9 @@ function CropperBody({ source, onCancel, onDone }: { source: Source; onCancel: (
           alignItems: "center",
         }}
       >
-        <BarButton label="Cancel" onPress={onCancel} disabled={saving} />
-        <BarButton label="Reset" onPress={reset} disabled={saving} />
-        {saving ? <ActivityIndicator color="#fff" style={{ width: 64 }} /> : <BarButton label="Choose" bold onPress={save} />}
+        <BarButton label={t("common.cancel")} onPress={onCancel} disabled={saving} />
+        <BarButton label={t("common.reset")} onPress={reset} disabled={saving} />
+        {saving ? <ActivityIndicator color="#fff" style={{ width: 64 }} /> : <BarButton label={t("ui.cropChoose")} bold onPress={save} />}
       </View>
     </GestureHandlerRootView>
   );

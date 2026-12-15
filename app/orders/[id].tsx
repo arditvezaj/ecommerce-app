@@ -10,15 +10,34 @@ import { ErrorState, InlineNotice, LoadingState } from "@/components/ui/States";
 import { Text } from "@/components/ui/Text";
 import { radius, screenPadding, spacing } from "@/constants/theme";
 import { useBottomPadding } from "@/hooks/useBottomPadding";
-import { formatDate, useMoney } from "@/hooks/useStore";
+import { useFormatDate, useMoney } from "@/hooks/useStore";
 import { useTheme } from "@/hooks/useTheme";
 import { errorMessage } from "@/lib/api/client";
 import { api, queryKeys } from "@/lib/api/store";
 import { formatAddress } from "@/lib/format";
+import { useT, type TranslationKey } from "@/lib/i18n";
 
 const STEPS = ["pending", "processing", "shipped", "delivered"] as const;
 
+const STATUS_LABELS: Record<string, TranslationKey> = {
+  pending: "ui.statusPending",
+  processing: "ui.statusProcessing",
+  shipped: "ui.statusShipped",
+  delivered: "ui.statusDelivered",
+  cancelled: "ui.statusCancelled",
+  refunded: "ui.statusRefunded",
+};
+
+const PAYMENT_LABELS: Record<string, TranslationKey> = {
+  pending: "orders.payment_pending",
+  paid: "orders.payment_paid",
+  failed: "orders.payment_failed",
+  refunded: "orders.payment_refunded",
+};
+
 export default function OrderScreen() {
+  const t = useT();
+  const formatDate = useFormatDate();
   const bottomPadding = useBottomPadding();
   const { id, placed } = useLocalSearchParams<{ id: string; placed?: string }>();
   const { colors } = useTheme();
@@ -32,7 +51,7 @@ export default function OrderScreen() {
       queryClient.setQueryData(queryKeys.order(id), updated);
       queryClient.invalidateQueries({ queryKey: ["orders"] });
     },
-    onError: (error) => Alert.alert("Couldn't cancel", errorMessage(error)),
+    onError: (error) => Alert.alert(t("orders.cancelFailed"), errorMessage(error)),
   });
 
   if (order.data === undefined) {
@@ -41,11 +60,19 @@ export default function OrderScreen() {
   const data = order.data;
   const closed = data.status === "cancelled" || data.status === "refunded";
   const stepIndex = STEPS.indexOf(data.status as (typeof STEPS)[number]);
+  const paymentKey = PAYMENT_LABELS[data.paymentStatus];
+
+  // Timeline labels come from the server in English, keyed by status; translate the ones we know.
+  const timelineLabel = (event: { status: string; label: string }) => {
+    if (event.status === "pending") return t("orders.timelinePlaced");
+    const key = STATUS_LABELS[event.status];
+    return key ? t(key) : event.label;
+  };
 
   const confirmCancel = () =>
-    Alert.alert("Cancel this order?", "Items go back in stock and any promo code is released.", [
-      { text: "Keep order", style: "cancel" },
-      { text: "Cancel order", style: "destructive", onPress: () => cancel.mutate() },
+    Alert.alert(t("orders.cancelTitle"), t("orders.cancelMessage"), [
+      { text: t("orders.keepOrder"), style: "cancel" },
+      { text: t("orders.cancelOrder"), style: "destructive", onPress: () => cancel.mutate() },
     ]);
 
   return (
@@ -58,11 +85,11 @@ export default function OrderScreen() {
       {placed === "1" ? (
         <View style={{ alignItems: "center", gap: spacing.sm, padding: spacing.xl, borderRadius: radius.xl, backgroundColor: colors.accentSoft }}>
           <Ionicons name="checkmark-circle" size={44} color={colors.accent} />
-          <Text variant="title">Thank you!</Text>
+          <Text variant="title">{t("orders.thankYou")}</Text>
           <Text variant="subhead" tone="muted" style={{ textAlign: "center" }}>
-            Your order {data.orderNumber} has been placed. We’ll notify you when it ships.
+            {t("orders.placedMessage", { number: data.orderNumber })}
           </Text>
-          <Button title="Continue shopping" variant="outline" size="sm" onPress={() => router.navigate("/")} style={{ marginTop: spacing.xs }} />
+          <Button title={t("orders.continueShopping")} variant="outline" size="sm" onPress={() => router.navigate("/")} style={{ marginTop: spacing.xs }} />
         </View>
       ) : null}
 
@@ -71,7 +98,7 @@ export default function OrderScreen() {
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
           <View style={{ gap: 2 }}>
             <Text variant="caption" tone="subtle">
-              Placed {formatDate(data.createdAt, true)}
+              {t("orders.placedOn", { date: formatDate(data.createdAt, true) })}
             </Text>
             <Text variant="headline">{money(data.total)}</Text>
           </View>
@@ -87,8 +114,8 @@ export default function OrderScreen() {
                     <View style={{ width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: done ? colors.accent : colors.surfaceMuted }}>
                       {done ? <Ionicons name="checkmark" size={14} color="#FFFFFF" /> : null}
                     </View>
-                    <Text variant="caption" tone={done ? "default" : "subtle"} style={{ textTransform: "capitalize" }}>
-                      {step}
+                    <Text variant="caption" tone={done ? "default" : "subtle"} style={{ textAlign: "center" }}>
+                      {t(STATUS_LABELS[step])}
                     </Text>
                   </View>
                   {index < STEPS.length - 1 ? <View style={{ flex: 1, height: 2, marginBottom: 18, backgroundColor: index < stepIndex ? colors.accent : colors.surfaceMuted }} /> : null}
@@ -98,7 +125,7 @@ export default function OrderScreen() {
           </View>
         ) : null}
         <Text variant="footnote" tone="muted">
-          Payment: <Text variant="footnote" style={{ textTransform: "capitalize" }}>{data.paymentStatus}</Text>
+          {t("orders.paymentLabel")} <Text variant="footnote" style={paymentKey ? undefined : { textTransform: "capitalize" }}>{paymentKey ? t(paymentKey) : data.paymentStatus}</Text>
           {data.paymentMethod?.name ? ` · ${data.paymentMethod.name}` : ""}
         </Text>
       </View>
@@ -106,7 +133,7 @@ export default function OrderScreen() {
       {/* Items */}
       <View style={{ gap: spacing.sm }}>
         <Text variant="overline" tone="muted">
-          Items
+          {t("orders.items")}
         </Text>
         <View style={{ borderRadius: radius.lg, backgroundColor: colors.surface, overflow: "hidden" }}>
           {data.items.map((item, index) => (
@@ -135,17 +162,17 @@ export default function OrderScreen() {
 
       {/* Totals */}
       <View style={{ gap: spacing.sm, padding: spacing.lg, borderRadius: radius.lg, backgroundColor: colors.surface }}>
-        <SummaryLine label="Subtotal" value={money(data.subtotal)} />
-        {data.discountTotal > 0 ? <SummaryLine label={`Discount${data.couponCode ? ` (${data.couponCode})` : ""}`} value={`−${money(data.discountTotal)}`} tone="success" /> : null}
-        <SummaryLine label={`Shipping${data.shippingMethod?.name ? ` · ${data.shippingMethod.name}` : ""}`} value={data.shippingTotal === 0 ? "Free" : money(data.shippingTotal)} />
-        {data.taxTotal > 0 ? <SummaryLine label="Tax" value={money(data.taxTotal)} /> : null}
-        <SummaryLine label="Total" value={money(data.total)} strong />
+        <SummaryLine label={t("common.subtotal")} value={money(data.subtotal)} />
+        {data.discountTotal > 0 ? <SummaryLine label={data.couponCode ? t("orders.discountWithCode", { code: data.couponCode }) : t("common.discount")} value={`−${money(data.discountTotal)}`} tone="success" /> : null}
+        <SummaryLine label={`${t("common.shipping")}${data.shippingMethod?.name ? ` · ${data.shippingMethod.name}` : ""}`} value={data.shippingTotal === 0 ? t("common.free") : money(data.shippingTotal)} />
+        {data.taxTotal > 0 ? <SummaryLine label={t("common.tax")} value={money(data.taxTotal)} /> : null}
+        <SummaryLine label={t("common.total")} value={money(data.total)} strong />
       </View>
 
       {/* Delivery */}
       <View style={{ gap: spacing.sm }}>
         <Text variant="overline" tone="muted">
-          Delivery address
+          {t("orders.deliveryAddress")}
         </Text>
         <View style={{ gap: 2, padding: spacing.lg, borderRadius: radius.lg, backgroundColor: colors.surface }}>
           {data.shippingAddress.name ? <Text variant="callout">{data.shippingAddress.name}</Text> : null}
@@ -160,20 +187,20 @@ export default function OrderScreen() {
         </View>
       </View>
 
-      {data.customerNote ? <InlineNotice tone="accent" message={`Note: ${data.customerNote}`} /> : null}
+      {data.customerNote ? <InlineNotice tone="accent" message={t("orders.note", { note: data.customerNote })} /> : null}
 
       {/* Timeline */}
       {data.timeline.length > 0 ? (
         <View style={{ gap: spacing.sm }}>
           <Text variant="overline" tone="muted">
-            History
+            {t("orders.history")}
           </Text>
           <View style={{ padding: spacing.lg, borderRadius: radius.lg, backgroundColor: colors.surface, gap: spacing.lg }}>
             {[...data.timeline].reverse().map((event, index) => (
               <View key={event.id} style={{ flexDirection: "row", gap: spacing.md }}>
                 <View style={{ width: 10, height: 10, borderRadius: 5, marginTop: 5, backgroundColor: index === 0 ? colors.accent : colors.textSubtle }} />
                 <View style={{ flex: 1, gap: 2 }}>
-                  <Text variant="callout">{event.label}</Text>
+                  <Text variant="callout">{timelineLabel(event)}</Text>
                   {event.description ? (
                     <Text variant="footnote" tone="muted">
                       {event.description}
@@ -189,7 +216,7 @@ export default function OrderScreen() {
         </View>
       ) : null}
 
-      {data.canCancel ? <Button title="Cancel order" variant="danger" fullWidth loading={cancel.isPending} onPress={confirmCancel} /> : null}
+      {data.canCancel ? <Button title={t("orders.cancelOrder")} variant="danger" fullWidth loading={cancel.isPending} onPress={confirmCancel} /> : null}
     </ScrollView>
   );
 }

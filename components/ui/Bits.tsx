@@ -4,6 +4,7 @@ import { Pressable, View, type StyleProp, type ViewStyle } from "react-native";
 import { radius, spacing } from "@/constants/theme";
 import { useMoney } from "@/hooks/useStore";
 import { useTheme } from "@/hooks/useTheme";
+import { useI18n, useT, type TranslationKey } from "@/lib/i18n";
 import { Text } from "./Text";
 
 type IconName = ComponentProps<typeof Ionicons>["name"];
@@ -37,8 +38,10 @@ export function Price({
 
 export function Stars({ rating, size = 14 }: { rating: number; size?: number }) {
   const { colors } = useTheme();
+  const { t, locale } = useI18n();
+  const ratingText = rating.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   return (
-    <View style={{ flexDirection: "row", gap: 1 }} accessibilityLabel={`${rating.toFixed(1)} out of 5 stars`}>
+    <View style={{ flexDirection: "row", gap: 1 }} accessibilityLabel={t("ui.starsLabel", { rating: ratingText })}>
       {[1, 2, 3, 4, 5].map((star) => (
         <Ionicons
           key={star}
@@ -100,9 +103,25 @@ const statusTone: Record<string, "accent" | "warning" | "danger" | "muted" | "su
   rejected: "danger",
 };
 
+/** Labels for the status values the API sends (orders and reviews). */
+const statusLabel: Record<string, TranslationKey> = {
+  pending: "ui.statusPending",
+  processing: "ui.statusProcessing",
+  shipped: "ui.statusShipped",
+  delivered: "ui.statusDelivered",
+  cancelled: "ui.statusCancelled",
+  refunded: "ui.statusRefunded",
+  approved: "ui.statusApproved",
+  rejected: "ui.statusRejected",
+};
+
 export function StatusBadge({ status }: { status: string }) {
   const { colors } = useTheme();
+  const t = useT();
   const tone = statusTone[status] ?? "muted";
+  const labelKey = statusLabel[status];
+  // Unknown statuses fall back to the raw value, capitalized.
+  const label = labelKey ? t(labelKey) : status.charAt(0).toUpperCase() + status.slice(1);
   const map = {
     accent: [colors.accentSoft, colors.accent],
     warning: [colors.warningSoft, colors.warning],
@@ -113,8 +132,8 @@ export function StatusBadge({ status }: { status: string }) {
   const [bg, fg] = map[tone];
   return (
     <View style={{ alignSelf: "flex-start", paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: radius.full, backgroundColor: bg }}>
-      <Text variant="caption" style={{ color: fg, textTransform: "capitalize", fontWeight: "700" }}>
-        {status}
+      <Text variant="caption" style={{ color: fg, fontWeight: "700" }}>
+        {label}
       </Text>
     </View>
   );
@@ -134,6 +153,7 @@ export function QuantityStepper({
   disabled?: boolean;
 }) {
   const { colors } = useTheme();
+  const t = useT();
   const button = (icon: IconName, label: string, next: number, enabled: boolean) => (
     <Pressable
       accessibilityRole="button"
@@ -163,11 +183,11 @@ export function QuantityStepper({
         backgroundColor: colors.surface,
       }}
     >
-      {button("remove", "Decrease quantity", value - 1, value > min)}
+      {button("remove", t("ui.decreaseQuantity"), value - 1, value > min)}
       <Text variant="callout" style={{ minWidth: 24, textAlign: "center", fontVariant: ["tabular-nums"] }}>
         {value}
       </Text>
-      {button("add", "Increase quantity", value + 1, value < max)}
+      {button("add", t("ui.increaseQuantity"), value + 1, value < max)}
     </View>
   );
 }

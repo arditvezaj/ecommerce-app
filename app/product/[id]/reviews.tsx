@@ -7,14 +7,17 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
 import { Text } from "@/components/ui/Text";
 import { radius, screenPadding, spacing } from "@/constants/theme";
 import { useBottomPadding } from "@/hooks/useBottomPadding";
-import { formatDate } from "@/hooks/useStore";
+import { useFormatDate } from "@/hooks/useStore";
 import { useTheme } from "@/hooks/useTheme";
 import { api, queryKeys } from "@/lib/api/store";
+import { useT } from "@/lib/i18n";
 
 export default function ReviewsScreen() {
   const bottomPadding = useBottomPadding();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors } = useTheme();
+  const t = useT();
+  const formatDate = useFormatDate();
   const reviews = useInfiniteQuery({
     queryKey: [...queryKeys.reviews(id), "all"],
     queryFn: ({ pageParam }) => api.catalog.reviews(id, pageParam, 20),
@@ -42,7 +45,7 @@ export default function ReviewsScreen() {
               <Text variant="display">{summary.average.toFixed(1)}</Text>
               <Stars rating={summary.average} />
               <Text variant="caption" tone="subtle">
-                {summary.count} {summary.count === 1 ? "review" : "reviews"}
+                {t.plural("reviews.count", summary.count)}
               </Text>
             </View>
             <View style={{ flex: 1, gap: spacing.xs, justifyContent: "center" }}>
@@ -82,7 +85,7 @@ export default function ReviewsScreen() {
         </View>
       )}
       ListFooterComponent={reviews.isFetchingNextPage ? <ActivityIndicator color={colors.textSubtle} /> : undefined}
-      ListEmptyComponent={<EmptyState icon="chatbubbles-outline" title="No reviews yet" message="Reviews appear here once they're approved." />}
+      ListEmptyComponent={<EmptyState icon="chatbubbles-outline" title={t("reviews.emptyTitle")} message={t("reviews.emptyMessage")} />}
     />
   );
 }

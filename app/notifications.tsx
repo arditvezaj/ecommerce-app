@@ -8,13 +8,16 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
 import { Text } from "@/components/ui/Text";
 import { radius, screenPadding, spacing } from "@/constants/theme";
 import { useBottomPadding } from "@/hooks/useBottomPadding";
-import { formatDate } from "@/hooks/useStore";
+import { useFormatDate } from "@/hooks/useStore";
 import { useTheme } from "@/hooks/useTheme";
 import { errorMessage } from "@/lib/api/client";
 import { api, queryKeys } from "@/lib/api/store";
 import type { AppNotification } from "@/lib/api/types";
+import { useT } from "@/lib/i18n";
 
 export default function NotificationsScreen() {
+  const t = useT();
+  const formatDate = useFormatDate();
   const bottomPadding = useBottomPadding();
   const { colors } = useTheme();
   const queryClient = useQueryClient();
@@ -28,7 +31,7 @@ export default function NotificationsScreen() {
     queryClient.invalidateQueries({ queryKey: queryKeys.notifications });
     queryClient.invalidateQueries({ queryKey: queryKeys.unreadCount });
   };
-  const onError = (error: unknown) => Alert.alert("Notifications", errorMessage(error));
+  const onError = (error: unknown) => Alert.alert(t("nav.notifications"), errorMessage(error));
   const markRead = useMutation({ mutationFn: api.notifications.markRead, onSuccess: refresh });
   const markAll = useMutation({ mutationFn: api.notifications.markAllRead, onSuccess: refresh, onError });
   const remove = useMutation({ mutationFn: api.notifications.remove, onSuccess: refresh, onError });
@@ -55,7 +58,7 @@ export default function NotificationsScreen() {
             unread > 0 ? (
               <Pressable accessibilityRole="button" hitSlop={8} onPress={() => markAll.mutate()} disabled={markAll.isPending}>
                 <Text variant="callout" tone="accent">
-                  Mark all read
+                  {t("notifications.markAllRead")}
                 </Text>
               </Pressable>
             ) : null,
@@ -71,12 +74,12 @@ export default function NotificationsScreen() {
         renderItem={({ item }) => (
           <Pressable
             accessibilityRole="button"
-            accessibilityHint={item.read ? undefined : "Unread"}
+            accessibilityHint={item.read ? undefined : t("notifications.unread")}
             onPress={() => open(item)}
             onLongPress={() =>
-              Alert.alert("Delete notification?", item.title, [
-                { text: "Cancel", style: "cancel" },
-                { text: "Delete", style: "destructive", onPress: () => remove.mutate(item.id) },
+              Alert.alert(t("notifications.deleteTitle"), item.title, [
+                { text: t("common.cancel"), style: "cancel" },
+                { text: t("common.delete"), style: "destructive", onPress: () => remove.mutate(item.id) },
               ])
             }
             style={({ pressed }) => ({ flexDirection: "row", gap: spacing.md, padding: spacing.lg, borderRadius: radius.lg, backgroundColor: colors.surface, opacity: pressed ? 0.8 : 1 })}
@@ -103,9 +106,9 @@ export default function NotificationsScreen() {
         ListEmptyComponent={
           <EmptyState
             icon="notifications-outline"
-            title="You're all caught up"
-            message="Order updates and news will show up here."
-            action={<Button title="Refresh" variant="outline" size="sm" onPress={() => list.refetch()} />}
+            title={t("notifications.emptyTitle")}
+            message={t("notifications.emptyMessage")}
+            action={<Button title={t("notifications.refresh")} variant="outline" size="sm" onPress={() => list.refetch()} />}
           />
         }
       />

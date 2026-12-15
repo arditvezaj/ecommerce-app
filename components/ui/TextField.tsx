@@ -3,6 +3,7 @@ import { useState, type ComponentProps } from "react";
 import { Pressable, TextInput, View, type TextInputProps } from "react-native";
 import { radius, spacing, typography } from "@/constants/theme";
 import { useTheme } from "@/hooks/useTheme";
+import { useT } from "@/lib/i18n";
 import { Text } from "./Text";
 
 export interface TextFieldProps extends TextInputProps {
@@ -16,6 +17,7 @@ export interface TextFieldProps extends TextInputProps {
 
 export function TextField({ label, error, hint, icon, password, style, ...props }: TextFieldProps) {
   const { colors } = useTheme();
+  const t = useT();
   const [focused, setFocused] = useState(false);
   const [hidden, setHidden] = useState(true);
 
@@ -60,7 +62,7 @@ export function TextField({ label, error, hint, icon, password, style, ...props 
         {password ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={hidden ? "Show password" : "Hide password"}
+            accessibilityLabel={hidden ? t("ui.showPassword") : t("ui.hidePassword")}
             hitSlop={10}
             onPress={() => setHidden((value) => !value)}
           >

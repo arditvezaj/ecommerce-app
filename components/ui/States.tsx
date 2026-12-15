@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, View, type StyleProp, type ViewStyle } fr
 import { radius, spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/useTheme";
 import { errorMessage } from "@/lib/api/client";
+import { useT } from "@/lib/i18n";
 import { Button } from "./Button";
 import { Text } from "./Text";
 
@@ -61,12 +62,13 @@ export function EmptyState({
 }
 
 export function ErrorState({ error, onRetry, style }: { error: unknown; onRetry?: () => void; style?: StyleProp<ViewStyle> }) {
+  const t = useT();
   return (
     <EmptyState
       icon="cloud-offline-outline"
-      title="Couldn't load this"
+      title={t("ui.loadFailed")}
       message={errorMessage(error)}
-      action={onRetry ? <Button title="Try again" variant="outline" size="sm" onPress={onRetry} /> : undefined}
+      action={onRetry ? <Button title={t("common.tryAgain")} variant="outline" size="sm" onPress={onRetry} /> : undefined}
       style={style}
     />
   );

@@ -12,12 +12,13 @@ import { RemoteImage } from "@/components/ui/RemoteImage";
 import { ErrorState, LoadingState } from "@/components/ui/States";
 import { Text } from "@/components/ui/Text";
 import { radius, screenPadding, shadows, spacing } from "@/constants/theme";
-import { formatDate } from "@/hooks/useStore";
+import { useFormatDate } from "@/hooks/useStore";
 import { useTheme } from "@/hooks/useTheme";
 import { useWishlist } from "@/hooks/useWishlist";
 import { errorMessage } from "@/lib/api/client";
 import { api, queryKeys } from "@/lib/api/store";
 import type { ProductDetail, ProductVariant } from "@/lib/api/types";
+import { useT } from "@/lib/i18n";
 import { useAuth } from "@/providers/AuthProvider";
 import { useCart } from "@/providers/CartProvider";
 
@@ -47,6 +48,8 @@ export default function ProductScreen() {
 
 function ProductView({ product }: { product: ProductDetail }) {
   const { colors } = useTheme();
+  const t = useT();
+  const formatDate = useFormatDate();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const wishlist = useWishlist();
@@ -88,7 +91,7 @@ function ProductView({ product }: { product: ProductDetail }) {
 
   const addToCart = async () => {
     if (needsVariant && !variant) {
-      Alert.alert("Choose an option", "Please select the options you want first.");
+      Alert.alert(t("product.chooseOptionTitle"), t("product.chooseOptionMessage"));
       return;
     }
     setAdding(true);
@@ -100,7 +103,7 @@ function ProductView({ product }: { product: ProductDetail }) {
       clearTimeout(addedTimer.current);
       addedTimer.current = setTimeout(() => setAdded(false), 2000);
     } catch (error) {
-      Alert.alert("Couldn't add to cart", errorMessage(error));
+      Alert.alert(t("product.addFailed"), errorMessage(error));
     } finally {
       setAdding(false);
     }
@@ -118,7 +121,7 @@ function ProductView({ product }: { product: ProductDetail }) {
           headerRight: () => (
             <IconButton
               icon={saved ? "heart" : "heart-outline"}
-              label={saved ? "Remove from wishlist" : "Save to wishlist"}
+              label={saved ? t("product.removeFromWishlist") : t("product.saveToWishlist")}
               color={saved ? colors.sale : colors.text}
               glass
               onPress={() => wishlist.toggle(product.id)}
@@ -168,7 +171,7 @@ function ProductView({ product }: { product: ProductDetail }) {
               >
                 <Stars rating={product.rating.average} />
                 <Text variant="footnote" tone="muted">
-                  {product.rating.average.toFixed(1)} · {product.rating.count} {product.rating.count === 1 ? "review" : "reviews"}
+                  {product.rating.average.toFixed(1)} · {t.plural("product.reviewCount", product.rating.count)}
                 </Text>
               </Pressable>
             ) : null}
@@ -176,7 +179,11 @@ function ProductView({ product }: { product: ProductDetail }) {
               <Price price={price} basePrice={basePrice} size="lg" />
             </View>
             <Text variant="footnote" tone={inStock ? (stock > 0 && stock <= 5 ? "sale" : "success") : "danger"} style={{ fontWeight: "600" }}>
-              {!inStock ? "Out of stock" : stock > 0 && stock <= 5 && (variant || !needsVariant) ? `Only ${stock} left` : "In stock"}
+              {!inStock
+                ? t("product.outOfStock")
+                : stock > 0 && stock <= 5 && (variant || !needsVariant)
+                  ? t("product.onlyLeft", { count: stock })
+                  : t("common.inStock")}
             </Text>
           </View>
 
@@ -199,7 +206,7 @@ function ProductView({ product }: { product: ProductDetail }) {
                       return (
                         <Chip
                           key={value}
-                          label={available ? value : `${value} (sold out)`}
+                          label={available ? value : t("product.optionSoldOut", { value })}
                           selected={selectedOptions[key] === value}
                           onPress={() => setSelectedOptions((current) => ({ ...current, [key]: value }))}
                         />
@@ -211,13 +218,13 @@ function ProductView({ product }: { product: ProductDetail }) {
             ) : (
               <View style={{ gap: spacing.sm }}>
                 <Text variant="overline" tone="muted">
-                  Options
+                  {t("product.options")}
                 </Text>
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
                   {product.variants.map((item) => (
                     <Chip
                       key={item.id}
-                      label={item.inStock ? item.name : `${item.name} (sold out)`}
+                      label={item.inStock ? item.name : t("product.optionSoldOut", { value: item.name })}
                       selected={variantId === item.id}
                       onPress={() => setVariantId(item.id)}
                     />
@@ -230,7 +237,7 @@ function ProductView({ product }: { product: ProductDetail }) {
           {inStock ? (
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
               <Text variant="overline" tone="muted">
-                Quantity
+                {t("common.quantity")}
               </Text>
               <QuantityStepper value={Math.min(quantity, maxQuantity)} max={maxQuantity} onChange={setQuantity} />
             </View>
@@ -239,12 +246,12 @@ function ProductView({ product }: { product: ProductDetail }) {
           {/* Description */}
           {product.description ? (
             <View style={{ gap: spacing.sm, paddingTop: spacing.sm, borderTopWidth: 0.5, borderTopColor: colors.border }}>
-              <Text variant="headline">Details</Text>
+              <Text variant="headline">{t("product.details")}</Text>
               <Text tone="muted" style={{ lineHeight: 24 }}>
                 {product.description}
               </Text>
               <Text variant="caption" tone="subtle">
-                SKU {variant?.sku ?? product.sku}
+                {t("product.sku", { sku: variant?.sku ?? product.sku })}
               </Text>
             </View>
           ) : null}
@@ -252,8 +259,8 @@ function ProductView({ product }: { product: ProductDetail }) {
           {/* Reviews */}
           <View style={{ gap: spacing.md, paddingTop: spacing.sm, borderTopWidth: 0.5, borderTopColor: colors.border }}>
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-              <Text variant="headline">Reviews</Text>
-              <Button title="Write a review" size="sm" variant="outline" icon="create-outline" onPress={writeReview} />
+              <Text variant="headline">{t("nav.reviews")}</Text>
+              <Button title={t("nav.writeReview")} size="sm" variant="outline" icon="create-outline" onPress={writeReview} />
             </View>
             {reviews.data && reviews.data.data.length > 0 ? (
               <>
@@ -276,7 +283,7 @@ function ProductView({ product }: { product: ProductDetail }) {
                 ))}
                 {reviews.data.meta.totalItems > reviews.data.data.length ? (
                   <Button
-                    title={`See all ${reviews.data.meta.totalItems} reviews`}
+                    title={t.plural("product.seeAllReviews", reviews.data.meta.totalItems)}
                     variant="ghost"
                     size="sm"
                     onPress={() => router.push({ pathname: "/product/[id]/reviews", params: { id: product.id } })}
@@ -285,7 +292,7 @@ function ProductView({ product }: { product: ProductDetail }) {
               </>
             ) : reviews.isLoading ? null : (
               <Text variant="subhead" tone="muted">
-                No reviews yet. Be the first to share your thoughts.
+                {t("product.noReviews")}
               </Text>
             )}
           </View>
@@ -295,7 +302,7 @@ function ProductView({ product }: { product: ProductDetail }) {
         {product.relatedProducts.length > 0 ? (
           <View style={{ gap: spacing.md, paddingTop: spacing.sm }}>
             <Text variant="headline" style={{ paddingHorizontal: screenPadding }}>
-              You may also like
+              {t("product.related")}
             </Text>
             <FlatList
               horizontal
@@ -327,11 +334,19 @@ function ProductView({ product }: { product: ProductDetail }) {
         }}
       >
         {inCart ? (
-          <Button title="View cart" variant="outline" size="lg" icon="bag-outline" onPress={() => router.navigate("/cart")} style={{ flex: 1 }} />
+          <Button title={t("product.viewCart")} variant="outline" size="lg" icon="bag-outline" onPress={() => router.navigate("/cart")} style={{ flex: 1 }} />
         ) : null}
         {/* "Added" is only a confirmation (taps do nothing); after 2s it turns back into "Add to cart" to add more. */}
         <Button
-          title={!inStock ? "Out of stock" : added ? "Added" : needsVariant && !variant ? "Select an option" : "Add to cart"}
+          title={
+            !inStock
+              ? t("product.outOfStock")
+              : added
+                ? t("product.added")
+                : needsVariant && !variant
+                  ? t("product.selectOption")
+                  : t("product.addToCart")
+          }
           icon={added ? "checkmark" : "bag-add-outline"}
           size="lg"
           loading={adding}
