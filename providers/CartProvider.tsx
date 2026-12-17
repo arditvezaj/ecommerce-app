@@ -58,12 +58,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   // ---- Signed out: ids on the device, product data from the catalog cache.
   const guestLines = useGuestLines();
+  // One query per product: several lines can be variants of the same one.
+  const guestProductIds = [...new Set(guestLines.map((line) => line.productId))];
   const productQueries = useQueries({
     queries: signedIn
       ? []
-      : guestLines.map((line) => ({
-          queryKey: queryKeys.product(line.productId),
-          queryFn: () => api.catalog.product(line.productId),
+      : guestProductIds.map((productId) => ({
+          queryKey: queryKeys.product(productId),
+          queryFn: () => api.catalog.product(productId),
           staleTime: 60_000,
         })),
   });
@@ -96,8 +98,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
     };
   } else {
     const lines: CartLine[] = [];
-    guestLines.forEach((line, index) => {
-      const product = productQueries[index]?.data;
+    guestLines.forEach((line) => {
+      const product = productQueries[guestProductIds.indexOf(line.productId)]?.data;
       if (!product) return;
       const variant = line.variantId ? product.variants.find((v) => v.id === line.variantId) : undefined;
       const stock = variant ? variant.stockQuantity : product.stockQuantity;
