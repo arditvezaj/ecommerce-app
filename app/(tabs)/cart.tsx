@@ -1,10 +1,11 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
-import { Alert, FlatList, Pressable, RefreshControl, View } from "react-native";
+import { Alert, FlatList, Keyboard, Pressable, RefreshControl, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { QuantityStepper, SummaryLine } from "@/components/ui/Bits";
 import { Button } from "@/components/ui/Button";
+import { KeyboardAvoider } from "@/components/ui/KeyboardAvoider";
 import { RemoteImage } from "@/components/ui/RemoteImage";
 import { EmptyState, ErrorState, InlineNotice, LoadingState } from "@/components/ui/States";
 import { Text } from "@/components/ui/Text";
@@ -55,6 +56,8 @@ export default function CartScreen() {
   const toFree = freeThreshold && summary ? freeThreshold - summary.subtotal : null;
 
   const checkout = () => {
+    // Ends editing, so a quantity still being typed is saved.
+    Keyboard.dismiss();
     if (status !== "signedIn") {
       router.push("/auth/sign-in");
       return;
@@ -78,8 +81,12 @@ export default function CartScreen() {
   }
 
   return (
-    <View style={{ flex: 1 }}>
+    <KeyboardAvoider>
       <FlatList
+        // A tap outside the quantity field only closes the keyboard (which saves the number);
+        // with "handled" it would open the tapped product.
+        automaticallyAdjustKeyboardInsets
+        keyboardShouldPersistTaps="never"
         data={cart.lines}
         keyExtractor={(item) => item.id}
         // The summary panel below handles the tab bar inset, so the list doesn't need it too.
@@ -136,7 +143,7 @@ export default function CartScreen() {
           </SafeAreaView>
         </View>
       ) : null}
-    </View>
+    </KeyboardAvoider>
   );
 }
 

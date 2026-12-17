@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import type { ComponentProps, ReactNode } from "react";
-import { Pressable, View, type StyleProp, type ViewStyle } from "react-native";
-import { radius, spacing } from "@/constants/theme";
+import { useState, type ComponentProps, type ReactNode } from "react";
+import { Platform, Pressable, TextInput, View, type StyleProp, type ViewStyle } from "react-native";
+import { radius, spacing, typography } from "@/constants/theme";
 import { useMoney } from "@/hooks/useStore";
 import { useTheme } from "@/hooks/useTheme";
 import { useI18n, useT, type TranslationKey } from "@/lib/i18n";
@@ -59,11 +59,14 @@ export function Chip({
   selected,
   onPress,
   icon,
+  swatch,
 }: {
   label: string;
   selected?: boolean;
   onPress?: () => void;
   icon?: IconName;
+  /** Fills for a small color circle before the label; several are drawn side by side. */
+  swatch?: string[];
 }) {
   const { colors } = useTheme();
   return (
@@ -85,6 +88,26 @@ export function Chip({
       })}
     >
       {icon ? <Ionicons name={icon} size={15} color={selected ? colors.onPrimary : colors.text} /> : null}
+      {swatch ? (
+        // The mid-grey ring keeps white and black visible on any chip background.
+        <View
+          style={{
+            flexDirection: "row",
+            width: 18,
+            height: 18,
+            marginLeft: -spacing.xs,
+            marginRight: spacing.xxs,
+            borderRadius: radius.full,
+            borderWidth: 1,
+            borderColor: "rgba(128,128,128,0.6)",
+            overflow: "hidden",
+          }}
+        >
+          {swatch.map((fill, index) => (
+            <View key={index} style={{ flex: 1, backgroundColor: fill }} />
+          ))}
+        </View>
+      ) : null}
       <Text variant="footnote" style={{ fontWeight: "600", color: selected ? colors.onPrimary : colors.text }}>
         {label}
       </Text>
@@ -139,28 +162,51 @@ export function StatusBadge({ status }: { status: string }) {
   );
 }
 
+/** Minus / plus buttons around a number that can also be typed (whole numbers from `min` to `max`). */
 export function QuantityStepper({
   value,
   onChange,
   min = 1,
   max = 99,
   disabled,
+  changeOnType,
 }: {
   value: number;
   onChange: (value: number) => void;
   min?: number;
   max?: number;
   disabled?: boolean;
+  /** Report typed numbers on every keystroke instead of once editing ends. */
+  changeOnType?: boolean;
 }) {
   const { colors } = useTheme();
   const t = useT();
+  // What's being typed (digits only, may be empty); null when not editing.
+  const [draft, setDraft] = useState<string | null>(null);
+  const current = draft ? Math.min(Math.max(Number(draft), min), max) : value;
+
+  const type = (text: string) => {
+    const digits = text.replace(/\D/g, "").replace(/^0+/, "");
+    const next = digits ? Math.min(Number(digits), max) : null;
+    setDraft(next === null ? "" : String(next));
+    if (changeOnType && next !== null && next >= min && next !== value) onChange(next);
+  };
+  // An empty field goes back to the last quantity.
+  const finishTyping = () => {
+    setDraft(null);
+    if (!changeOnType && current !== value) onChange(current);
+  };
+
   const button = (icon: IconName, label: string, next: number, enabled: boolean) => (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       disabled={!enabled || disabled}
       hitSlop={6}
-      onPress={() => onChange(next)}
+      onPress={() => {
+        setDraft(null);
+        onChange(next);
+      }}
       style={({ pressed }) => ({
         width: 32,
         height: 32,
@@ -183,11 +229,33 @@ export function QuantityStepper({
         backgroundColor: colors.surface,
       }}
     >
-      {button("remove", t("ui.decreaseQuantity"), value - 1, value > min)}
-      <Text variant="callout" style={{ minWidth: 24, textAlign: "center", fontVariant: ["tabular-nums"] }}>
-        {value}
-      </Text>
-      {button("add", t("ui.increaseQuantity"), value + 1, value < max)}
+      {button("remove", t("ui.decreaseQuantity"), current - 1, current > min)}
+      <TextInput
+        accessibilityLabel={t("common.quantity")}
+        value={draft === "" ? "" : String(current)}
+        onChangeText={type}
+        onBlur={finishTyping}
+        editable={!disabled}
+        keyboardType="number-pad"
+        inputMode="numeric"
+        returnKeyType="done"
+        selectTextOnFocus
+        // On web a click would bubble up to a pressable row around the stepper (cart lines).
+        {...(Platform.OS === "web" ? { onClick: (event: { stopPropagation: () => void }) => event.stopPropagation() } : null)}
+        style={{
+          width: 36,
+          height: 32,
+          padding: 0,
+          textAlign: "center",
+          textAlignVertical: "center",
+          includeFontPadding: false,
+          fontSize: typography.callout.fontSize,
+          fontWeight: typography.callout.fontWeight,
+          fontVariant: ["tabular-nums"],
+          color: colors.text,
+        }}
+      />
+      {button("add", t("ui.increaseQuantity"), current + 1, current < max)}
     </View>
   );
 }

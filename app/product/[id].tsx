@@ -1,13 +1,15 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { useEffect, useRef, useState } from "react";
-import { Alert, FlatList, Platform, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
+import { useEffect, useRef, useState, type ComponentRef } from "react";
+import { AccessibilityInfo, Alert, FlatList, Keyboard, Platform, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ProductCard } from "@/components/product/ProductCard";
 import { Chip, Price, QuantityStepper, Stars } from "@/components/ui/Bits";
 import { Button, IconButton } from "@/components/ui/Button";
+import { KeyboardAvoider, keyboardScrollProps } from "@/components/ui/KeyboardAvoider";
 import { RemoteImage } from "@/components/ui/RemoteImage";
 import { ErrorState, LoadingState } from "@/components/ui/States";
 import { Text } from "@/components/ui/Text";
@@ -19,6 +21,7 @@ import { errorMessage } from "@/lib/api/client";
 import { api, queryKeys } from "@/lib/api/store";
 import type { ProductDetail, ProductVariant } from "@/lib/api/types";
 import { useT } from "@/lib/i18n";
+import { optionKind, swatchColors } from "@/lib/optionSwatch";
 import { useAuth } from "@/providers/AuthProvider";
 import { useCart } from "@/providers/CartProvider";
 
@@ -62,6 +65,11 @@ function ProductView({ product }: { product: ProductDetail }) {
   const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>({});
   const [pickedVariantId, setVariantId] = useState<string | null>(product.variants.length === 1 ? product.variants[0].id : null);
   const [quantity, setQuantity] = useState(1);
+  // Set when "Add to cart" is pressed too early; the messages go away as options get chosen.
+  const [showMissing, setShowMissing] = useState(false);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const infoY = useRef(0);
+  const optionsY = useRef(0);
   const [adding, setAdding] = useState(false);
   // `added` shows a short "Added" confirmation; `inCart` keeps "View cart" around afterwards.
   const [added, setAdded] = useState(false);
@@ -77,6 +85,9 @@ function ProductView({ product }: { product: ProductDetail }) {
 
   const variant = product.variants.find((item) => item.id === variantId) ?? null;
   const needsVariant = product.variants.length > 0;
+  const missingOptions = useOptionGroups ? groups.map(([key]) => key).filter((key) => !selectedOptions[key]) : [];
+  // Everything is chosen, but no variant has these options together.
+  const unavailable = useOptionGroups && !variant && missingOptions.length === 0;
   const inStock = variant ? variant.inStock : needsVariant ? product.variants.some((item) => item.inStock) : product.inStock;
   const stock = variant ? variant.stockQuantity : product.stockQuantity;
   const maxQuantity = Math.max(1, Math.min(stock > 0 ? stock : 99, 99));
@@ -89,15 +100,40 @@ function ProductView({ product }: { product: ProductDetail }) {
     queryFn: () => api.catalog.reviews(product.id, 1, 3),
   });
 
+  const optionLabel = (key: string) => {
+    const kind = optionKind(key);
+    return kind === "other" ? key : t(`product.${kind}`);
+  };
+  const requiredMessage = (key?: string) => {
+    const kind = key ? optionKind(key) : "other";
+    return t(kind === "size" ? "product.sizeRequired" : kind === "color" ? "product.colorRequired" : "product.optionRequired");
+  };
+  /** Button text naming the next option to pick, e.g. "Select a size". */
+  const selectPrompt = () => {
+    const key = missingOptions[0];
+    if (!key) return t("product.selectOption");
+    const kind = optionKind(key);
+    return kind === "size" ? t("product.selectSize") : kind === "color" ? t("product.selectColor") : t("product.selectNamed", { name: key });
+  };
+
   const addToCart = async () => {
+    Keyboard.dismiss();
     if (needsVariant && !variant) {
-      Alert.alert(t("product.chooseOptionTitle"), t("product.chooseOptionMessage"));
+      setShowMissing(true);
+      // The options can be off screen; bring them just below the floating header buttons.
+      scrollRef.current?.scrollTo({ y: Math.max(0, infoY.current + optionsY.current - insets.top - 64), animated: true });
+      if (Platform.OS !== "web") {
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        AccessibilityInfo.announceForAccessibility(requiredMessage(missingOptions[0]));
+      }
       return;
     }
     setAdding(true);
     try {
-      await cart.add(product.id, variant?.id ?? null, quantity);
+      await cart.add(product.id, variant?.id ?? null, Math.min(quantity, maxQuantity));
       if (Platform.OS !== "web") void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setQuantity(1);
+      setShowMissing(false);
       setAdded(true);
       setInCart(true);
       clearTimeout(addedTimer.current);
@@ -133,7 +169,7 @@ function ProductView({ product }: { product: ProductDetail }) {
   );
 
   return (
-    <View style={{ flex: 1 }}>
+    <KeyboardAvoider>
       <Stack.Screen
         options={{
           // Own round glass buttons over the photo. On iOS 26 the system's shared header glass
@@ -146,7 +182,7 @@ function ProductView({ product }: { product: ProductDetail }) {
         }}
       />
       {/* "never": the gallery runs up under the transparent header instead of being inset below it. */}
-      <ScrollView contentInsetAdjustmentBehavior="never" contentContainerStyle={{ paddingBottom: 120 + insets.bottom }}>
+      <ScrollView ref={scrollRef} {...keyboardScrollProps} contentInsetAdjustmentBehavior="never" contentContainerStyle={{ paddingBottom: 120 + insets.bottom }}>
         {/* Gallery */}
         <View>
           <ScrollView
@@ -171,7 +207,12 @@ function ProductView({ product }: { product: ProductDetail }) {
           ) : null}
         </View>
 
-        <View style={{ padding: screenPadding, gap: spacing.lg }}>
+        <View
+          onLayout={(event) => {
+            infoY.current = event.nativeEvent.layout.y;
+          }}
+          style={{ padding: screenPadding, gap: spacing.lg }}
+        >
           {/* Title block */}
           <View style={{ gap: spacing.xs }}>
             {product.brand || product.category ? (
@@ -208,47 +249,59 @@ function ProductView({ product }: { product: ProductDetail }) {
 
           {/* Options */}
           {needsVariant ? (
-            useOptionGroups ? (
-              groups.map(([key, values]) => (
-                <View key={key} style={{ gap: spacing.sm }}>
+            <View
+              onLayout={(event) => {
+                optionsY.current = event.nativeEvent.layout.y;
+              }}
+              style={{ gap: spacing.lg }}
+            >
+              {useOptionGroups ? (
+                groups.map(([key, values]) => (
+                  <View key={key} style={{ gap: spacing.sm }}>
+                    <Text variant="overline" tone="muted">
+                      {optionLabel(key)}
+                      {selectedOptions[key] ? `: ${selectedOptions[key]}` : ""}
+                    </Text>
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+                      {values.map((value) => {
+                        const available = product.variants.some(
+                          (item) => item.inStock && item.options?.[key] === value && groups.every(([other]) => other === key || !selectedOptions[other] || item.options?.[other] === selectedOptions[other]),
+                        );
+                        return (
+                          <Chip
+                            key={value}
+                            label={available ? value : t("product.optionSoldOut", { value })}
+                            swatch={optionKind(key) === "color" ? swatchColors(value) : undefined}
+                            selected={selectedOptions[key] === value}
+                            onPress={() => setSelectedOptions((current) => ({ ...current, [key]: value }))}
+                          />
+                        );
+                      })}
+                    </View>
+                    {showMissing && !selectedOptions[key] ? <OptionError message={requiredMessage(key)} /> : null}
+                  </View>
+                ))
+              ) : (
+                <View style={{ gap: spacing.sm }}>
                   <Text variant="overline" tone="muted">
-                    {key}
-                    {selectedOptions[key] ? `: ${selectedOptions[key]}` : ""}
+                    {t("product.options")}
                   </Text>
                   <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-                    {values.map((value) => {
-                      const available = product.variants.some(
-                        (item) => item.inStock && item.options?.[key] === value && groups.every(([other]) => other === key || !selectedOptions[other] || item.options?.[other] === selectedOptions[other]),
-                      );
-                      return (
-                        <Chip
-                          key={value}
-                          label={available ? value : t("product.optionSoldOut", { value })}
-                          selected={selectedOptions[key] === value}
-                          onPress={() => setSelectedOptions((current) => ({ ...current, [key]: value }))}
-                        />
-                      );
-                    })}
+                    {product.variants.map((item) => (
+                      <Chip
+                        key={item.id}
+                        label={item.inStock ? item.name : t("product.optionSoldOut", { value: item.name })}
+                        swatch={swatchColors(item.color)}
+                        selected={variantId === item.id}
+                        onPress={() => setVariantId(item.id)}
+                      />
+                    ))}
                   </View>
+                  {showMissing && !variant ? <OptionError message={requiredMessage()} /> : null}
                 </View>
-              ))
-            ) : (
-              <View style={{ gap: spacing.sm }}>
-                <Text variant="overline" tone="muted">
-                  {t("product.options")}
-                </Text>
-                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-                  {product.variants.map((item) => (
-                    <Chip
-                      key={item.id}
-                      label={item.inStock ? item.name : t("product.optionSoldOut", { value: item.name })}
-                      selected={variantId === item.id}
-                      onPress={() => setVariantId(item.id)}
-                    />
-                  ))}
-                </View>
-              </View>
-            )
+              )}
+              {unavailable ? <OptionError message={t("product.combinationUnavailable")} /> : null}
+            </View>
           ) : null}
 
           {inStock ? (
@@ -256,7 +309,7 @@ function ProductView({ product }: { product: ProductDetail }) {
               <Text variant="overline" tone="muted">
                 {t("common.quantity")}
               </Text>
-              <QuantityStepper value={Math.min(quantity, maxQuantity)} max={maxQuantity} onChange={setQuantity} />
+              <QuantityStepper value={Math.min(quantity, maxQuantity)} max={maxQuantity} onChange={setQuantity} changeOnType />
             </View>
           ) : null}
 
@@ -360,18 +413,33 @@ function ProductView({ product }: { product: ProductDetail }) {
               ? t("product.outOfStock")
               : added
                 ? t("product.added")
-                : needsVariant && !variant
-                  ? t("product.selectOption")
-                  : t("product.addToCart")
+                : unavailable
+                  ? t("product.unavailable")
+                  : needsVariant && !variant
+                    ? selectPrompt()
+                    : t("product.addToCart")
           }
           icon={added ? "checkmark" : "bag-add-outline"}
           size="lg"
           loading={adding}
-          disabled={!inStock}
+          disabled={!inStock || unavailable}
           onPress={added ? undefined : addToCart}
           style={{ flex: 1 }}
         />
       </View>
+    </KeyboardAvoider>
+  );
+}
+
+/** Inline message under an option group. */
+function OptionError({ message }: { message: string }) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs }}>
+      <Ionicons name="alert-circle" size={16} color={colors.danger} />
+      <Text variant="footnote" tone="danger" style={{ flex: 1, fontWeight: "600" }}>
+        {message}
+      </Text>
     </View>
   );
 }
