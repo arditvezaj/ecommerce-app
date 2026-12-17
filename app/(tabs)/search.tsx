@@ -195,6 +195,8 @@ export default function SearchScreen() {
       {/* The list must stay the first child: iOS native tabs only inset the first scroll view
           in the first-child chain for the tab bar, so the sheet goes after it. */}
       <FlatList
+        // Explicit, not left to native tabs: iOS insets the list for the header and the floating tab bar.
+        contentInsetAdjustmentBehavior="automatic"
         data={items}
         keyExtractor={(item) => item.id}
         numColumns={2}

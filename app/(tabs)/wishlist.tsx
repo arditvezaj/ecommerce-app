@@ -38,6 +38,8 @@ export default function WishlistScreen() {
 
   return (
     <FlatList
+      // Explicit, not left to native tabs: iOS insets the list for the header and the floating tab bar.
+      contentInsetAdjustmentBehavior="automatic"
       data={query.data}
       keyExtractor={(item) => item.id}
       numColumns={2}

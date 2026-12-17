@@ -56,6 +56,7 @@ export default function HomeScreen() {
 
   return (
     <ScrollView
+      contentInsetAdjustmentBehavior="automatic"
       // iOS native tabs already inset the first scroll view for the status bar.
       contentContainerStyle={{ paddingTop: (Platform.OS === "ios" ? 0 : insets.top) + spacing.sm, paddingBottom: spacing.xxl, gap: spacing.xl }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.textMuted} />}

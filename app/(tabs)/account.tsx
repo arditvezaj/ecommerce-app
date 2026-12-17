@@ -38,7 +38,11 @@ export default function AccountScreen() {
     ]);
 
   return (
-    <ScrollView contentContainerStyle={{ padding: screenPadding, gap: spacing.xl, paddingBottom: spacing.xxxl }}>
+    <ScrollView
+      // Explicit, not left to native tabs: iOS insets the list for the header and the floating tab bar.
+      contentInsetAdjustmentBehavior="automatic"
+      contentContainerStyle={{ padding: screenPadding, gap: spacing.xl, paddingBottom: spacing.xxxl }}
+    >
       {signedIn && customer ? (
         <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.lg }}>
           {customer.avatarUrl ? (
