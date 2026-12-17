@@ -100,28 +100,18 @@ export function OptionCard({
   );
 }
 
-/** Round flag for a language; Serbian has no flag and shows "Sr" instead. */
+/** Flag for a language; Serbian has no flag and shows "Sr" instead. */
 export function LanguageBadge({ language, size = 40 }: { language: Language; size?: number }) {
   const { colors } = useTheme();
   const item = LANGUAGES.find((entry) => entry.code === language);
   return (
-    <View
-      style={{
-        width: size,
-        height: size,
-        borderRadius: radius.full,
-        alignItems: "center",
-        justifyContent: "center",
-        backgroundColor: colors.surfaceMuted,
-        overflow: "hidden",
-      }}
-    >
+    <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
       {item?.flag ? (
-        <Text style={{ fontSize: size * 0.62, lineHeight: size * 0.8 }} accessible={false}>
+        <Text style={{ fontSize: size * 0.7, lineHeight: size * 0.9 }} accessible={false}>
           {item.flag}
         </Text>
       ) : (
-        <Text style={{ fontSize: size * 0.36, fontWeight: "700", color: colors.text }} accessible={false}>
+        <Text style={{ fontSize: size * 0.45, fontWeight: "700", color: colors.text }} accessible={false}>
           {item?.short ?? language}
         </Text>
       )}
