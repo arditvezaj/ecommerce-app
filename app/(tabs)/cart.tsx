@@ -1,15 +1,17 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
-import { Alert, FlatList, Keyboard, Pressable, RefreshControl, View } from "react-native";
+import { Alert, FlatList, Keyboard, Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { QuantityStepper, SummaryLine } from "@/components/ui/Bits";
 import { Button } from "@/components/ui/Button";
 import { KeyboardAvoider } from "@/components/ui/KeyboardAvoider";
 import { RemoteImage } from "@/components/ui/RemoteImage";
-import { EmptyState, ErrorState, InlineNotice, LoadingState } from "@/components/ui/States";
+import { ListSkeleton } from "@/components/ui/Skeleton";
+import { EmptyState, ErrorState, InlineNotice } from "@/components/ui/States";
 import { Text } from "@/components/ui/Text";
 import { radius, screenPadding, shadows, spacing } from "@/constants/theme";
+import { useRefreshControl } from "@/hooks/useRefreshControl";
 import { useMoney, useStoreConfig } from "@/hooks/useStore";
 import { useTheme } from "@/hooks/useTheme";
 import { errorMessage } from "@/lib/api/client";
@@ -25,6 +27,7 @@ export default function CartScreen() {
   const { status } = useAuth();
   const config = useStoreConfig();
   const t = useT();
+  const refreshControl = useRefreshControl(() => Promise.all([cart.refetch(), config.refetch()]));
 
   const run = async (action: () => Promise<void>) => {
     try {
@@ -37,9 +40,9 @@ export default function CartScreen() {
   // Full-screen states are padded for the floating tab bar on iOS so they center in the visible area.
   if (cart.isLoading && cart.lines.length === 0) {
     return (
-      <SafeAreaView edges={["bottom"]} style={{ flex: 1 }}>
-        <LoadingState />
-      </SafeAreaView>
+      <ScrollView contentInsetAdjustmentBehavior="automatic" scrollEnabled={false}>
+        <ListSkeleton variant="cart" count={3} />
+      </ScrollView>
     );
   }
   if (cart.error && cart.lines.length === 0) {
@@ -92,7 +95,7 @@ export default function CartScreen() {
         // The summary panel below handles the tab bar inset, so the list doesn't need it too.
         contentInsetAdjustmentBehavior={summary ? "never" : "automatic"}
         contentContainerStyle={{ padding: screenPadding, gap: spacing.md, paddingBottom: spacing.xl }}
-        refreshControl={<RefreshControl refreshing={false} onRefresh={cart.refetch} tintColor={colors.textMuted} />}
+        refreshControl={refreshControl}
         ListHeaderComponent={
           <View style={{ gap: spacing.sm }}>
             {status !== "signedIn" ? (

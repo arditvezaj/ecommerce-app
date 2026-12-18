@@ -1,24 +1,26 @@
 import { router } from "expo-router";
-import { FlatList, RefreshControl, useWindowDimensions } from "react-native";
+import { FlatList, ScrollView, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ProductCard } from "@/components/product/ProductCard";
 import { SignInPrompt } from "@/components/SignInPrompt";
 import { Button } from "@/components/ui/Button";
-import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
+import { ProductGridSkeleton } from "@/components/ui/Skeleton";
+import { EmptyState, ErrorState } from "@/components/ui/States";
 import { screenPadding, spacing } from "@/constants/theme";
-import { useTheme } from "@/hooks/useTheme";
+import { useRefreshControl } from "@/hooks/useRefreshControl";
 import { useWishlist } from "@/hooks/useWishlist";
 import { useT } from "@/lib/i18n";
 import { useAuth } from "@/providers/AuthProvider";
 
 export default function WishlistScreen() {
   const { status } = useAuth();
-  const { colors } = useTheme();
   const { width } = useWindowDimensions();
   const { query } = useWishlist();
   const t = useT();
-  const columnWidth = (width - screenPadding * 2 - spacing.md) / 2;
+  const refreshControl = useRefreshControl(() => query.refetch());
+  // Floored: two fractional widths plus the gap can round past the row width and wrap to one column.
+  const columnWidth = Math.floor((width - screenPadding * 2 - spacing.md) / 2);
 
   // Full-screen states are padded for the floating tab bar on iOS so they center in the visible area.
   if (status !== "signedIn") {
@@ -28,11 +30,19 @@ export default function WishlistScreen() {
       </SafeAreaView>
     );
   }
-  if (query.data === undefined) {
+  if (query.data === undefined && query.error) {
     return (
       <SafeAreaView edges={["bottom"]} style={{ flex: 1 }}>
-        {query.error ? <ErrorState error={query.error} onRetry={() => query.refetch()} /> : <LoadingState />}
+        <ErrorState error={query.error} onRetry={() => query.refetch()} />
       </SafeAreaView>
+    );
+  }
+  if (query.data === undefined) {
+    return (
+      // Same insets as the list below, so the placeholders sit where the cards will appear.
+      <ScrollView contentInsetAdjustmentBehavior="automatic" scrollEnabled={false} contentContainerStyle={{ paddingTop: spacing.md }}>
+        <ProductGridSkeleton count={6} columnWidth={columnWidth} />
+      </ScrollView>
     );
   }
 
@@ -50,7 +60,7 @@ export default function WishlistScreen() {
       columnWrapperStyle={{ gap: spacing.md, paddingHorizontal: screenPadding }}
       contentContainerStyle={{ paddingTop: spacing.md, paddingBottom: spacing.xxl, gap: spacing.xl, flexGrow: 1 }}
       renderItem={({ item }) => <ProductCard product={item.product} width={columnWidth} />}
-      refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={colors.textMuted} />}
+      refreshControl={refreshControl}
       ListEmptyComponent={
         // The list runs under the floating tab bar on iOS; this pads by that overlap so the message centers in view.
         <SafeAreaView edges={["bottom"]} style={{ flex: 1 }}>

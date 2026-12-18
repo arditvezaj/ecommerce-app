@@ -1,13 +1,15 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { router, Stack } from "expo-router";
-import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, View } from "react-native";
+import { ActivityIndicator, Alert, FlatList, Pressable, View } from "react-native";
 
 import { Button } from "@/components/ui/Button";
-import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
+import { ListSkeleton } from "@/components/ui/Skeleton";
+import { EmptyState, ErrorState } from "@/components/ui/States";
 import { Text } from "@/components/ui/Text";
 import { radius, screenPadding, spacing } from "@/constants/theme";
 import { useBottomPadding } from "@/hooks/useBottomPadding";
+import { useRefreshControl } from "@/hooks/useRefreshControl";
 import { useFormatDate } from "@/hooks/useStore";
 import { useTheme } from "@/hooks/useTheme";
 import { errorMessage } from "@/lib/api/client";
@@ -27,6 +29,8 @@ export default function NotificationsScreen() {
     initialPageParam: 1,
     getNextPageParam: (last) => (last.meta.page < last.meta.totalPages ? last.meta.page + 1 : undefined),
   });
+  // The badges read the unread count, so keep it in step with the list.
+  const refreshControl = useRefreshControl(() => Promise.all([list.refetch(), queryClient.invalidateQueries({ queryKey: queryKeys.unreadCount })]));
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: queryKeys.notifications });
     queryClient.invalidateQueries({ queryKey: queryKeys.unreadCount });
@@ -47,7 +51,7 @@ export default function NotificationsScreen() {
   };
 
   if (list.data === undefined) {
-    return list.error ? <ErrorState error={list.error} onRetry={() => list.refetch()} /> : <LoadingState />;
+    return list.error ? <ErrorState error={list.error} onRetry={() => list.refetch()} /> : <ListSkeleton variant="notification" count={6} gap={spacing.sm} />;
   }
 
   return (
@@ -69,7 +73,7 @@ export default function NotificationsScreen() {
         keyExtractor={(item) => item.id}
         contentContainerStyle={{ padding: screenPadding, gap: spacing.sm, flexGrow: 1, paddingBottom: bottomPadding }}
         onEndReached={() => list.hasNextPage && !list.isFetchingNextPage && void list.fetchNextPage()}
-        refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => void list.refetch()} tintColor={colors.textMuted} />}
+        refreshControl={refreshControl}
         ListFooterComponent={list.isFetchingNextPage ? <ActivityIndicator color={colors.textSubtle} /> : undefined}
         renderItem={({ item }) => (
           <Pressable

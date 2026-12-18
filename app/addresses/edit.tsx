@@ -4,7 +4,8 @@ import { useState } from "react";
 import { ScrollView, Switch, View } from "react-native";
 
 import { Button } from "@/components/ui/Button";
-import { ErrorState, InlineNotice, LoadingState } from "@/components/ui/States";
+import { FormSkeleton } from "@/components/ui/Skeleton";
+import { ErrorState, InlineNotice } from "@/components/ui/States";
 import { Text } from "@/components/ui/Text";
 import { TextField } from "@/components/ui/TextField";
 import { KeyboardAvoider, keyboardScrollProps } from "@/components/ui/KeyboardAvoider";
@@ -26,7 +27,7 @@ export default function EditAddressScreen() {
   const addresses = useQuery({ queryKey: queryKeys.addresses, queryFn: api.addresses.list, enabled: Boolean(id) });
 
   if (id && addresses.data === undefined) {
-    return addresses.error ? <ErrorState error={addresses.error} onRetry={() => addresses.refetch()} /> : <LoadingState />;
+    return addresses.error ? <ErrorState error={addresses.error} onRetry={() => addresses.refetch()} /> : <FormSkeleton fields={6} />;
   }
   const existing = id ? addresses.data?.find((address) => address.id === id) : undefined;
   return <AddressForm key={existing?.id ?? "new"} existing={existing} />;

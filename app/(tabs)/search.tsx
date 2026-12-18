@@ -2,16 +2,18 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
-import { ActionSheetIOS, ActivityIndicator, Alert, FlatList, Platform, Pressable, RefreshControl, ScrollView, TextInput, useWindowDimensions, View } from "react-native";
+import { ActionSheetIOS, ActivityIndicator, Alert, FlatList, Platform, Pressable, ScrollView, TextInput, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ProductCard } from "@/components/product/ProductCard";
 import { FilterSheet } from "@/components/shop/FilterSheet";
 import { Chip } from "@/components/ui/Bits";
 import { Button } from "@/components/ui/Button";
-import { EmptyState, ErrorState, InlineNotice, LoadingState } from "@/components/ui/States";
+import { ProductGridSkeleton } from "@/components/ui/Skeleton";
+import { EmptyState, ErrorState, InlineNotice } from "@/components/ui/States";
 import { Text } from "@/components/ui/Text";
 import { radius, screenPadding, spacing, typography } from "@/constants/theme";
+import { useRefreshControl } from "@/hooks/useRefreshControl";
 import { useMoney } from "@/hooks/useStore";
 import { useTheme } from "@/hooks/useTheme";
 import { api, queryKeys } from "@/lib/api/store";
@@ -80,9 +82,13 @@ export default function SearchScreen() {
     placeholderData: keepPreviousData,
   });
 
+  // Categories and brands feed the filter chips and sheet, so a pull refreshes them too.
+  const refreshControl = useRefreshControl(() => Promise.all([products.refetch(), categories.refetch(), brands.refetch()]));
+
   const items = products.data?.pages.flatMap((page) => page.data) ?? [];
   const total = products.data?.pages[0]?.meta.totalItems ?? 0;
-  const columnWidth = (width - screenPadding * 2 - spacing.md) / 2;
+  // Floored: two fractional widths plus the gap can round past the row width and wrap to one column.
+  const columnWidth = Math.floor((width - screenPadding * 2 - spacing.md) / 2);
   const filterCount = activeCount(filters);
   const hasFilters = Boolean(search) || filterCount > 0;
   const update = (patch: Partial<ProductFilters>) => setFilters((current) => ({ ...current, ...patch }));
@@ -214,14 +220,15 @@ export default function SearchScreen() {
         onEndReached={() => {
           if (products.hasNextPage && !products.isFetchingNextPage) void products.fetchNextPage();
         }}
-        refreshControl={<RefreshControl refreshing={products.isRefetching && !products.isFetchingNextPage} onRefresh={() => void products.refetch()} tintColor={colors.textMuted} />}
+        refreshControl={refreshControl}
         ListFooterComponent={products.isFetchingNextPage ? <ActivityIndicator style={{ marginTop: spacing.lg }} color={colors.textSubtle} /> : undefined}
         ListEmptyComponent={
           // The list runs under the floating tab bar on iOS; this pads by that overlap so the state centers in view.
+          products.isLoading ? (
+            <ProductGridSkeleton count={6} columnWidth={columnWidth} />
+          ) : (
           <SafeAreaView edges={["bottom"]} style={{ flex: 1 }}>
-            {products.isLoading ? (
-              <LoadingState />
-            ) : products.error ? (
+            {products.error ? (
               <ErrorState error={products.error} onRetry={() => products.refetch()} />
             ) : (
               <EmptyState
@@ -232,6 +239,7 @@ export default function SearchScreen() {
               />
             )}
           </SafeAreaView>
+          )
         }
       />
       <FilterSheet

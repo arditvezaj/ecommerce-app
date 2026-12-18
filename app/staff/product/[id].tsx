@@ -1,13 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { Stack, useLocalSearchParams } from "expo-router";
-import { RefreshControl, ScrollView, View } from "react-native";
+import { ScrollView, View } from "react-native";
 
 import { Row, Section } from "@/components/ui/Bits";
 import { RemoteImage } from "@/components/ui/RemoteImage";
-import { ErrorState, LoadingState } from "@/components/ui/States";
+import { StockSkeleton } from "@/components/ui/Skeleton";
+import { ErrorState } from "@/components/ui/States";
 import { Text } from "@/components/ui/Text";
 import { radius, screenPadding, spacing } from "@/constants/theme";
 import { useBottomPadding } from "@/hooks/useBottomPadding";
+import { useRefreshControl } from "@/hooks/useRefreshControl";
 import { useMoney } from "@/hooks/useStore";
 import { useTheme } from "@/hooks/useTheme";
 import { staffApi, staffKeys } from "@/lib/api/staff";
@@ -21,9 +23,10 @@ export default function StaffProductScreen() {
   const money = useMoney();
   const bottomPadding = useBottomPadding();
   const product = useQuery({ queryKey: staffKeys.product(id), queryFn: () => staffApi.products.get(id) });
+  const refreshControl = useRefreshControl(() => product.refetch());
 
   if (product.data === undefined) {
-    return product.error ? <ErrorState error={product.error} onRetry={() => product.refetch()} /> : <LoadingState />;
+    return product.error ? <ErrorState error={product.error} onRetry={() => product.refetch()} /> : <StockSkeleton />;
   }
   const data = product.data;
   const level = !data.trackInventory ? "untracked" : data.stock <= 0 ? "out" : data.stock <= data.lowStockThreshold ? "low" : "ok";
@@ -34,7 +37,7 @@ export default function StaffProductScreen() {
   return (
     <ScrollView
       contentContainerStyle={{ padding: screenPadding, gap: spacing.xl, paddingBottom: bottomPadding }}
-      refreshControl={<RefreshControl refreshing={product.isRefetching} onRefresh={() => void product.refetch()} tintColor={colors.textMuted} />}
+      refreshControl={refreshControl}
     >
       <Stack.Screen options={{ title: data.sku }} />
       <View style={{ flexDirection: "row", gap: spacing.lg, alignItems: "center" }}>

@@ -1,12 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
-import { FlatList, Pressable, RefreshControl, View } from "react-native";
+import { FlatList, Pressable, View } from "react-native";
 
 import { StatusBadge, Stars } from "@/components/ui/Bits";
-import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
+import { ListSkeleton } from "@/components/ui/Skeleton";
+import { EmptyState, ErrorState } from "@/components/ui/States";
 import { Text } from "@/components/ui/Text";
 import { radius, screenPadding, spacing } from "@/constants/theme";
 import { useBottomPadding } from "@/hooks/useBottomPadding";
+import { useRefreshControl } from "@/hooks/useRefreshControl";
 import { useFormatDate } from "@/hooks/useStore";
 import { useTheme } from "@/hooks/useTheme";
 import { api, queryKeys } from "@/lib/api/store";
@@ -18,9 +20,10 @@ export default function MyReviewsScreen() {
   const bottomPadding = useBottomPadding();
   const { colors } = useTheme();
   const reviews = useQuery({ queryKey: queryKeys.myReviews, queryFn: () => api.reviews.mine() });
+  const refreshControl = useRefreshControl(() => reviews.refetch());
 
   if (reviews.data === undefined) {
-    return reviews.error ? <ErrorState error={reviews.error} onRetry={() => reviews.refetch()} /> : <LoadingState />;
+    return reviews.error ? <ErrorState error={reviews.error} onRetry={() => reviews.refetch()} /> : <ListSkeleton variant="review" count={4} />;
   }
 
   return (
@@ -28,7 +31,7 @@ export default function MyReviewsScreen() {
       data={reviews.data.data}
       keyExtractor={(item) => item.id}
       contentContainerStyle={{ padding: screenPadding, gap: spacing.md, flexGrow: 1, paddingBottom: bottomPadding }}
-      refreshControl={<RefreshControl refreshing={reviews.isRefetching} onRefresh={() => void reviews.refetch()} tintColor={colors.textMuted} />}
+      refreshControl={refreshControl}
       renderItem={({ item }) => (
         <Pressable
           accessibilityRole="button"

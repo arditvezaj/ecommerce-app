@@ -1,16 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { Alert, Linking, RefreshControl, ScrollView, View } from "react-native";
+import { Alert, Linking, ScrollView, View } from "react-native";
 
 import { Row, Section, StatusBadge, SummaryLine } from "@/components/ui/Bits";
 import { Button } from "@/components/ui/Button";
 import { KeyboardAvoider, keyboardScrollProps } from "@/components/ui/KeyboardAvoider";
-import { ErrorState, InlineNotice, LoadingState } from "@/components/ui/States";
+import { OrderDetailSkeleton } from "@/components/ui/Skeleton";
+import { ErrorState, InlineNotice } from "@/components/ui/States";
 import { Text } from "@/components/ui/Text";
 import { TextField } from "@/components/ui/TextField";
 import { radius, screenPadding, spacing } from "@/constants/theme";
 import { useBottomPadding } from "@/hooks/useBottomPadding";
+import { useRefreshControl } from "@/hooks/useRefreshControl";
 import { useFormatDate, useMoney } from "@/hooks/useStore";
 import { useTheme } from "@/hooks/useTheme";
 import { errorMessage } from "@/lib/api/client";
@@ -46,6 +48,7 @@ export default function StaffOrderScreen() {
   const [requestOpen, setRequestOpen] = useState(false);
   const [sent, setSent] = useState(false);
   const order = useQuery({ queryKey: staffKeys.order(id), queryFn: () => staffApi.orders.get(id) });
+  const refreshControl = useRefreshControl(() => order.refetch());
 
   const action = useMutation({
     mutationFn: (run: () => Promise<StaffOrder>) => run(),
@@ -60,7 +63,7 @@ export default function StaffOrderScreen() {
   });
 
   if (order.data === undefined) {
-    return order.error ? <ErrorState error={order.error} onRetry={() => order.refetch()} /> : <LoadingState />;
+    return order.error ? <ErrorState error={order.error} onRetry={() => order.refetch()} /> : <OrderDetailSkeleton />;
   }
   const data = order.data;
   const canUpdate = can("orders", "update");
@@ -89,7 +92,7 @@ export default function StaffOrderScreen() {
     <KeyboardAvoider>
       <ScrollView
         contentContainerStyle={{ padding: screenPadding, gap: spacing.xl, paddingBottom: bottomPadding }}
-        refreshControl={<RefreshControl refreshing={order.isRefetching} onRefresh={() => void order.refetch()} tintColor={colors.textMuted} />}
+        refreshControl={refreshControl}
         {...keyboardScrollProps}
       >
         <Stack.Screen options={{ title: data.orderNumber }} />

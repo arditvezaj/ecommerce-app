@@ -1,15 +1,17 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { Alert, Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { Alert, Pressable, ScrollView, View } from "react-native";
 
 import { StatusBadge, SummaryLine } from "@/components/ui/Bits";
 import { Button } from "@/components/ui/Button";
 import { RemoteImage } from "@/components/ui/RemoteImage";
-import { ErrorState, InlineNotice, LoadingState } from "@/components/ui/States";
+import { OrderDetailSkeleton } from "@/components/ui/Skeleton";
+import { ErrorState, InlineNotice } from "@/components/ui/States";
 import { Text } from "@/components/ui/Text";
 import { radius, screenPadding, spacing } from "@/constants/theme";
 import { useBottomPadding } from "@/hooks/useBottomPadding";
+import { useRefreshControl } from "@/hooks/useRefreshControl";
 import { useFormatDate, useMoney } from "@/hooks/useStore";
 import { useTheme } from "@/hooks/useTheme";
 import { errorMessage } from "@/lib/api/client";
@@ -44,6 +46,7 @@ export default function OrderScreen() {
   const money = useMoney();
   const queryClient = useQueryClient();
   const order = useQuery({ queryKey: queryKeys.order(id), queryFn: () => api.orders.get(id) });
+  const refreshControl = useRefreshControl(() => order.refetch());
 
   const cancel = useMutation({
     mutationFn: () => api.orders.cancel(id),
@@ -55,7 +58,7 @@ export default function OrderScreen() {
   });
 
   if (order.data === undefined) {
-    return order.error ? <ErrorState error={order.error} onRetry={() => order.refetch()} /> : <LoadingState />;
+    return order.error ? <ErrorState error={order.error} onRetry={() => order.refetch()} /> : <OrderDetailSkeleton />;
   }
   const data = order.data;
   const closed = data.status === "cancelled" || data.status === "refunded";
@@ -78,7 +81,7 @@ export default function OrderScreen() {
   return (
     <ScrollView
       contentContainerStyle={{ padding: screenPadding, gap: spacing.xl, paddingBottom: bottomPadding }}
-      refreshControl={<RefreshControl refreshing={order.isRefetching} onRefresh={() => void order.refetch()} tintColor={colors.textMuted} />}
+      refreshControl={refreshControl}
     >
       <Stack.Screen options={{ title: data.orderNumber }} />
 

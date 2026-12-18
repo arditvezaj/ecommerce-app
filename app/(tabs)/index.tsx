@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
-import { FlatList, Platform, Pressable, RefreshControl, ScrollView, useWindowDimensions, View } from "react-native";
+import { FlatList, Platform, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Image } from "expo-image";
@@ -10,9 +10,11 @@ import { PromoCarousel } from "@/components/home/PromoCarousel";
 import { ProductCard } from "@/components/product/ProductCard";
 import { IconButton } from "@/components/ui/Button";
 import { RemoteImage } from "@/components/ui/RemoteImage";
-import { EmptyState, ErrorState, InlineNotice, LoadingState } from "@/components/ui/States";
+import { Bone, CategoryRowSkeleton, ProductGridSkeleton, ProductRowSkeleton, PromoSkeleton, SectionHeaderSkeleton, SkeletonPulse } from "@/components/ui/Skeleton";
+import { EmptyState, ErrorState, InlineNotice } from "@/components/ui/States";
 import { Text } from "@/components/ui/Text";
 import { radius, screenPadding, spacing } from "@/constants/theme";
+import { useRefreshControl } from "@/hooks/useRefreshControl";
 import { useStoreConfig } from "@/hooks/useStore";
 import { useTheme } from "@/hooks/useTheme";
 import { api, queryKeys } from "@/lib/api/store";
@@ -35,14 +37,8 @@ export default function HomeScreen() {
   const featured = useQuery({ queryKey: queryKeys.products(FEATURED), queryFn: () => api.catalog.products(FEATURED) });
   const newest = useQuery({ queryKey: queryKeys.products(NEWEST), queryFn: () => api.catalog.products(NEWEST) });
 
-  const refreshing = promotions.isRefetching || categories.isRefetching || featured.isRefetching || newest.isRefetching;
-  const refresh = () => {
-    void config.refetch();
-    void promotions.refetch();
-    void categories.refetch();
-    void featured.refetch();
-    void newest.refetch();
-  };
+  const refresh = () => Promise.all([config.refetch(), promotions.refetch(), categories.refetch(), featured.refetch(), newest.refetch()]);
+  const refreshControl = useRefreshControl(refresh);
 
   const cardWidth = Math.min(200, (width - screenPadding * 2 - spacing.md) / 2.2);
   // Floored: two fractional widths plus the gap can round past the row width and wrap to one column.
@@ -51,7 +47,7 @@ export default function HomeScreen() {
   const featuredItems = featured.data?.data ?? [];
 
   if (newest.data === undefined && newest.error && !featured.data) {
-    return <ErrorState error={newest.error} onRetry={refresh} style={{ paddingTop: insets.top }} />;
+    return <ErrorState error={newest.error} onRetry={() => void refresh()} style={{ paddingTop: insets.top }} />;
   }
 
   return (
@@ -59,7 +55,7 @@ export default function HomeScreen() {
       contentInsetAdjustmentBehavior="automatic"
       // iOS native tabs already inset the first scroll view for the status bar.
       contentContainerStyle={{ paddingTop: (Platform.OS === "ios" ? 0 : insets.top) + spacing.sm, paddingBottom: spacing.xxl, gap: spacing.xl }}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.textMuted} />}
+      refreshControl={refreshControl}
     >
       {/* Header */}
       <View style={{ paddingHorizontal: screenPadding, flexDirection: "row", alignItems: "center", gap: spacing.md }}>
@@ -68,9 +64,15 @@ export default function HomeScreen() {
           <Text variant="subhead" tone="muted">
             {firstName ? t("home.greeting", { name: firstName }) : t("nav.welcome")}
           </Text>
-          <Text variant="display" numberOfLines={1}>
-            {config.data?.storeName ?? t("nav.shop")}
-          </Text>
+          {config.isLoading ? (
+            <SkeletonPulse style={{ paddingVertical: 2 }}>
+              <Bone width={160} height={28} />
+            </SkeletonPulse>
+          ) : (
+            <Text variant="display" numberOfLines={1}>
+              {config.data?.storeName ?? t("nav.shop")}
+            </Text>
+          )}
         </View>
         {customer ? (
           <IconButton icon="notifications-outline" label={t("nav.notifications")} onPress={() => router.push("/notifications")} filled />
@@ -101,16 +103,21 @@ export default function HomeScreen() {
       </Pressable>
 
       {/* Deals, seasonal sales, giveaways */}
-      {promotions.data && promotions.data.length > 0 ? <PromoCarousel promotions={promotions.data} /> : null}
+      {promotions.isLoading ? <PromoSkeleton /> : promotions.data && promotions.data.length > 0 ? <PromoCarousel promotions={promotions.data} /> : null}
 
       {newest.error && newest.data ? (
         <View style={{ paddingHorizontal: screenPadding }}>
-          <InlineNotice message={t("home.refreshFailed")} onPress={refresh} actionLabel={t("common.retry")} />
+          <InlineNotice message={t("home.refreshFailed")} onPress={() => void refresh()} actionLabel={t("common.retry")} />
         </View>
       ) : null}
 
       {/* Categories */}
-      {categories.data && categories.data.length > 0 ? (
+      {categories.isLoading ? (
+        <View style={{ gap: spacing.md }}>
+          <SectionHeaderSkeleton />
+          <CategoryRowSkeleton />
+        </View>
+      ) : categories.data && categories.data.length > 0 ? (
         <View style={{ gap: spacing.md }}>
           <SectionHeader title={t("home.categories")} onSeeAll={() => router.push("/search")} />
           <FlatList
@@ -125,7 +132,12 @@ export default function HomeScreen() {
       ) : null}
 
       {/* Featured */}
-      {featuredItems.length > 0 ? (
+      {featured.isLoading ? (
+        <View style={{ gap: spacing.md }}>
+          <SectionHeaderSkeleton />
+          <ProductRowSkeleton cardWidth={cardWidth} />
+        </View>
+      ) : featuredItems.length > 0 ? (
         <View style={{ gap: spacing.md }}>
           <SectionHeader title={t("common.featured")} onSeeAll={() => router.push({ pathname: "/search", params: { featured: "1" } })} />
           <FlatList
@@ -143,7 +155,7 @@ export default function HomeScreen() {
       <View style={{ gap: spacing.md }}>
         <SectionHeader title={t("home.newArrivals")} onSeeAll={() => router.push("/search")} />
         {newest.isLoading ? (
-          <LoadingState />
+          <ProductGridSkeleton columnWidth={gridWidth} />
         ) : newest.data && newest.data.data.length === 0 ? (
           <EmptyState icon="storefront-outline" title={t("home.noProducts")} message={t("home.noProductsMessage")} />
         ) : (

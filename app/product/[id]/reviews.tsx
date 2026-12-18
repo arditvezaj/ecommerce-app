@@ -3,10 +3,12 @@ import { useLocalSearchParams } from "expo-router";
 import { ActivityIndicator, FlatList, View } from "react-native";
 
 import { Stars } from "@/components/ui/Bits";
-import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
+import { Bone, ListRowSkeleton, SkeletonPulse } from "@/components/ui/Skeleton";
+import { EmptyState, ErrorState } from "@/components/ui/States";
 import { Text } from "@/components/ui/Text";
 import { radius, screenPadding, spacing } from "@/constants/theme";
 import { useBottomPadding } from "@/hooks/useBottomPadding";
+import { useRefreshControl } from "@/hooks/useRefreshControl";
 import { useFormatDate } from "@/hooks/useStore";
 import { useTheme } from "@/hooks/useTheme";
 import { api, queryKeys } from "@/lib/api/store";
@@ -24,9 +26,30 @@ export default function ReviewsScreen() {
     initialPageParam: 1,
     getNextPageParam: (last) => (last.meta.page < last.meta.totalPages ? last.meta.page + 1 : undefined),
   });
+  const refreshControl = useRefreshControl(() => reviews.refetch());
 
   if (reviews.data === undefined) {
-    return reviews.error ? <ErrorState error={reviews.error} onRetry={() => reviews.refetch()} /> : <LoadingState />;
+    if (reviews.error) return <ErrorState error={reviews.error} onRetry={() => reviews.refetch()} />;
+    return (
+      <SkeletonPulse style={{ padding: screenPadding, gap: spacing.md }}>
+        {/* Rating summary */}
+        <View style={{ flexDirection: "row", gap: spacing.xl, padding: spacing.lg, marginBottom: spacing.sm, borderRadius: radius.lg, backgroundColor: colors.surface }}>
+          <View style={{ alignItems: "center", gap: spacing.xs }}>
+            <Bone width={48} height={32} />
+            <Bone width={76} height={14} />
+            <Bone width={56} height={10} />
+          </View>
+          <View style={{ flex: 1, gap: spacing.sm, justifyContent: "center" }}>
+            {[0, 1, 2, 3, 4].map((index) => (
+              <Bone key={index} height={6} radius={3} />
+            ))}
+          </View>
+        </View>
+        {[0, 1, 2].map((index) => (
+          <ListRowSkeleton key={index} variant="review" />
+        ))}
+      </SkeletonPulse>
+    );
   }
   const summary = reviews.data.pages[0].summary;
   const items = reviews.data.pages.flatMap((page) => page.data);
@@ -37,6 +60,7 @@ export default function ReviewsScreen() {
       data={items}
       keyExtractor={(item) => item.id}
       contentContainerStyle={{ padding: screenPadding, gap: spacing.md, flexGrow: 1, paddingBottom: bottomPadding }}
+      refreshControl={refreshControl}
       onEndReached={() => reviews.hasNextPage && !reviews.isFetchingNextPage && void reviews.fetchNextPage()}
       ListHeaderComponent={
         summary.count > 0 ? (

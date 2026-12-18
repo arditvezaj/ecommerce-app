@@ -2,12 +2,14 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useNavigation } from "expo-router";
 import { useLayoutEffect } from "react";
-import { FlatList, Pressable, RefreshControl, View } from "react-native";
+import { FlatList, Pressable, View } from "react-native";
 
 import { Button } from "@/components/ui/Button";
-import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
+import { ListSkeleton } from "@/components/ui/Skeleton";
+import { EmptyState, ErrorState } from "@/components/ui/States";
 import { Text } from "@/components/ui/Text";
 import { radius, screenPadding, spacing } from "@/constants/theme";
+import { useRefreshControl } from "@/hooks/useRefreshControl";
 import { useFormatDate } from "@/hooks/useStore";
 import { useTheme } from "@/hooks/useTheme";
 import { staffApi, staffKeys, type StaffNotification } from "@/lib/api/staff";
@@ -28,6 +30,8 @@ export default function StaffAlertsScreen() {
   const queryClient = useQueryClient();
   const { can } = useStaff();
   const alerts = useQuery({ queryKey: staffKeys.notifications, queryFn: staffApi.notifications.list, refetchInterval: 60_000 });
+  // The tab badge reads the unread count, so a pull refreshes it with the list.
+  const refreshControl = useRefreshControl(() => Promise.all([alerts.refetch(), queryClient.invalidateQueries({ queryKey: staffKeys.unread })]));
 
   const refreshCounts = () => {
     void queryClient.invalidateQueries({ queryKey: staffKeys.notifications });
@@ -52,14 +56,14 @@ export default function StaffAlertsScreen() {
   };
 
   if (alerts.data === undefined) {
-    return alerts.error ? <ErrorState error={alerts.error} onRetry={() => alerts.refetch()} /> : <LoadingState />;
+    return alerts.error ? <ErrorState error={alerts.error} onRetry={() => alerts.refetch()} /> : <ListSkeleton variant="notification" count={6} gap={spacing.sm} />;
   }
   return (
     <FlatList
       data={alerts.data.data}
       keyExtractor={(alert) => alert.id}
       contentContainerStyle={{ padding: screenPadding, gap: spacing.sm, flexGrow: 1 }}
-      refreshControl={<RefreshControl refreshing={alerts.isRefetching} onRefresh={() => void alerts.refetch()} tintColor={colors.textMuted} />}
+      refreshControl={refreshControl}
       ListEmptyComponent={<EmptyState icon="notifications-off-outline" title={t("staff.alertsEmptyTitle")} message={t("staff.alertsEmptyMessage")} />}
       renderItem={({ item }) => (
         <Pressable

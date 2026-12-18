@@ -8,11 +8,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SummaryLine } from "@/components/ui/Bits";
 import { Button } from "@/components/ui/Button";
 import { RemoteImage } from "@/components/ui/RemoteImage";
-import { EmptyState, ErrorState, InlineNotice, LoadingState } from "@/components/ui/States";
+import { CheckoutSkeleton, SummarySkeleton } from "@/components/ui/Skeleton";
+import { EmptyState, ErrorState, InlineNotice } from "@/components/ui/States";
 import { Text } from "@/components/ui/Text";
 import { TextField } from "@/components/ui/TextField";
 import { KeyboardAvoider, keyboardScrollProps } from "@/components/ui/KeyboardAvoider";
 import { radius, screenPadding, shadows, spacing } from "@/constants/theme";
+import { useRefreshControl } from "@/hooks/useRefreshControl";
 import { useMoney, useStoreConfig } from "@/hooks/useStore";
 import { useTheme } from "@/hooks/useTheme";
 import { errorMessage } from "@/lib/api/client";
@@ -55,6 +57,8 @@ export default function CheckoutScreen() {
     enabled: Boolean(shippingId),
     placeholderData: (previous) => previous,
   });
+  // Prices, stock and shipping can change while checkout is open; a pull re-quotes everything.
+  const refreshControl = useRefreshControl(() => Promise.all([config.refetch(), addresses.refetch(), shippingId ? quote.refetch() : null]));
 
   const placeOrder = useMutation({
     mutationFn: () =>
@@ -77,7 +81,7 @@ export default function CheckoutScreen() {
 
   if (config.data === undefined || addresses.data === undefined) {
     const error = config.error ?? addresses.error;
-    return error ? <ErrorState error={error} onRetry={() => (void config.refetch(), void addresses.refetch())} /> : <LoadingState />;
+    return error ? <ErrorState error={error} onRetry={() => (void config.refetch(), void addresses.refetch())} /> : <CheckoutSkeleton />;
   }
 
   const summary = quote.data?.summary;
@@ -91,7 +95,7 @@ export default function CheckoutScreen() {
 
   return (
     <KeyboardAvoider>
-      <ScrollView contentContainerStyle={{ padding: screenPadding, gap: spacing.xl, paddingBottom: panelHeight + spacing.xl }} {...keyboardScrollProps}>
+      <ScrollView contentContainerStyle={{ padding: screenPadding, gap: spacing.xl, paddingBottom: panelHeight + spacing.xl }} refreshControl={refreshControl} {...keyboardScrollProps}>
         {/* Address */}
         <Group title={t("checkout.shippingAddress")} action={addresses.data.length ? { label: t("checkout.manage"), onPress: () => router.push("/addresses") } : undefined}>
           {addresses.data.length === 0 ? (
@@ -210,7 +214,7 @@ export default function CheckoutScreen() {
             <SummaryLine label={t("common.total")} value={money(summary.total)} strong />
           </>
         ) : (
-          <LoadingState style={{ padding: spacing.md }} />
+          <SummarySkeleton />
         )}
         {placeOrder.error ? (
           <View style={{ marginTop: spacing.xs }}>

@@ -11,9 +11,11 @@ import { Chip, Price, QuantityStepper, Stars } from "@/components/ui/Bits";
 import { Button, IconButton } from "@/components/ui/Button";
 import { KeyboardAvoider, keyboardScrollProps } from "@/components/ui/KeyboardAvoider";
 import { RemoteImage } from "@/components/ui/RemoteImage";
-import { ErrorState, LoadingState } from "@/components/ui/States";
+import { Bone, ProductDetailSkeleton, SkeletonPulse } from "@/components/ui/Skeleton";
+import { ErrorState } from "@/components/ui/States";
 import { Text } from "@/components/ui/Text";
 import { radius, screenPadding, shadows, spacing } from "@/constants/theme";
+import { useRefreshControl } from "@/hooks/useRefreshControl";
 import { useFormatDate } from "@/hooks/useStore";
 import { useTheme } from "@/hooks/useTheme";
 import { useWishlist } from "@/hooks/useWishlist";
@@ -44,12 +46,12 @@ export default function ProductScreen() {
   const product = useQuery({ queryKey: queryKeys.product(id), queryFn: () => api.catalog.product(id) });
 
   if (product.data === undefined) {
-    return product.error ? <ErrorState error={product.error} onRetry={() => product.refetch()} /> : <LoadingState />;
+    return product.error ? <ErrorState error={product.error} onRetry={() => product.refetch()} /> : <ProductDetailSkeleton />;
   }
-  return <ProductView product={product.data} />;
+  return <ProductView product={product.data} onRefresh={() => product.refetch()} />;
 }
 
-function ProductView({ product }: { product: ProductDetail }) {
+function ProductView({ product, onRefresh }: { product: ProductDetail; onRefresh: () => Promise<unknown> }) {
   const { colors } = useTheme();
   const t = useT();
   const formatDate = useFormatDate();
@@ -99,6 +101,8 @@ function ProductView({ product }: { product: ProductDetail }) {
     queryKey: [...queryKeys.reviews(product.id), "preview"],
     queryFn: () => api.catalog.reviews(product.id, 1, 3),
   });
+  // Price, stock and reviews change while the page is open; a pull brings them up to date.
+  const refreshControl = useRefreshControl(() => Promise.all([onRefresh(), reviews.refetch()]));
 
   const optionLabel = (key: string) => {
     const kind = optionKind(key);
@@ -182,7 +186,12 @@ function ProductView({ product }: { product: ProductDetail }) {
         }}
       />
       {/* "never": the gallery runs up under the transparent header instead of being inset below it. */}
-      <ScrollView ref={scrollRef} {...keyboardScrollProps} contentInsetAdjustmentBehavior="never" contentContainerStyle={{ paddingBottom: 120 + insets.bottom }}>
+      <ScrollView
+        ref={scrollRef}
+        {...keyboardScrollProps}
+        contentInsetAdjustmentBehavior="never"
+        refreshControl={refreshControl}
+        contentContainerStyle={{ paddingBottom: 120 + insets.bottom }}>
         {/* Gallery */}
         <View>
           <ScrollView
@@ -360,7 +369,17 @@ function ProductView({ product }: { product: ProductDetail }) {
                   />
                 ) : null}
               </>
-            ) : reviews.isLoading ? null : (
+            ) : reviews.isLoading ? (
+              <SkeletonPulse style={{ gap: spacing.lg }}>
+                {[0, 1].map((index) => (
+                  <View key={index} style={{ gap: spacing.xs }}>
+                    <Bone width={110} height={12} />
+                    <Bone width="100%" height={13} />
+                    <Bone width="75%" height={13} />
+                  </View>
+                ))}
+              </SkeletonPulse>
+            ) : (
               <Text variant="subhead" tone="muted">
                 {t("product.noReviews")}
               </Text>

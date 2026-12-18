@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { RemoteImage } from "@/components/ui/RemoteImage";
 import { Text } from "@/components/ui/Text";
 import { radius, screenPadding, spacing } from "@/constants/theme";
+import { useRefreshControl } from "@/hooks/useRefreshControl";
 import { useFormatDate, useStoreConfig } from "@/hooks/useStore";
 import { useTheme } from "@/hooks/useTheme";
 import { api, queryKeys } from "@/lib/api/store";
@@ -18,7 +19,7 @@ import { useStaff } from "@/providers/StaffProvider";
 
 export default function AccountScreen() {
   const { colors } = useTheme();
-  const { status, customer, signOut } = useAuth();
+  const { status, customer, signOut, setCustomer } = useAuth();
   const { status: staffStatus, user: staffUser } = useStaff();
   const config = useStoreConfig();
   const { t, language } = useI18n();
@@ -32,6 +33,10 @@ export default function AccountScreen() {
   const signedIn = status === "signedIn";
   const unread = useQuery({ queryKey: queryKeys.unreadCount, queryFn: api.notifications.unreadCount, enabled: signedIn });
   const supportEmail = config.data?.supportEmail;
+  // Picks up profile changes made elsewhere (web shop, another device) and the latest unread count.
+  const refreshControl = useRefreshControl(() =>
+    Promise.all([config.refetch(), signedIn ? unread.refetch() : null, signedIn ? api.auth.me().then(setCustomer) : null]),
+  );
 
   const confirmSignOut = () =>
     Alert.alert(t("nav.signOutTitle"), t("nav.signOutMessage"), [
@@ -44,6 +49,7 @@ export default function AccountScreen() {
       // Explicit, not left to native tabs: iOS insets the list for the header and the floating tab bar.
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={{ padding: screenPadding, gap: spacing.xl, paddingBottom: spacing.xxxl }}
+      refreshControl={refreshControl}
     >
       {signedIn && customer ? (
         <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.lg }}>

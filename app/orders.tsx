@@ -2,15 +2,17 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { ActivityIndicator, FlatList, Pressable, ScrollView, View } from "react-native";
 
 import { Chip, StatusBadge } from "@/components/ui/Bits";
 import { Button } from "@/components/ui/Button";
 import { RemoteImage } from "@/components/ui/RemoteImage";
-import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
+import { ListSkeleton } from "@/components/ui/Skeleton";
+import { EmptyState, ErrorState } from "@/components/ui/States";
 import { Text } from "@/components/ui/Text";
 import { radius, screenPadding, spacing } from "@/constants/theme";
 import { useBottomPadding } from "@/hooks/useBottomPadding";
+import { useRefreshControl } from "@/hooks/useRefreshControl";
 import { useFormatDate, useMoney } from "@/hooks/useStore";
 import { useTheme } from "@/hooks/useTheme";
 import { api, queryKeys } from "@/lib/api/store";
@@ -40,6 +42,7 @@ export default function OrdersScreen() {
     getNextPageParam: (last) => (last.meta.page < last.meta.totalPages ? last.meta.page + 1 : undefined),
     placeholderData: keepPreviousData,
   });
+  const refreshControl = useRefreshControl(() => orders.refetch());
   const items = orders.data?.pages.flatMap((page) => page.data) ?? [];
 
   return (
@@ -58,11 +61,11 @@ export default function OrdersScreen() {
       }
       renderItem={({ item }) => <OrderCard order={item} />}
       onEndReached={() => orders.hasNextPage && !orders.isFetchingNextPage && void orders.fetchNextPage()}
-      refreshControl={<RefreshControl refreshing={orders.isRefetching && !orders.isFetchingNextPage} onRefresh={() => void orders.refetch()} tintColor={colors.textMuted} />}
+      refreshControl={refreshControl}
       ListFooterComponent={orders.isFetchingNextPage ? <ActivityIndicator color={colors.textSubtle} /> : undefined}
       ListEmptyComponent={
         orders.isLoading ? (
-          <LoadingState />
+          <ListSkeleton variant="order" count={4} padded={false} />
         ) : orders.error ? (
           <ErrorState error={orders.error} onRetry={() => orders.refetch()} />
         ) : (

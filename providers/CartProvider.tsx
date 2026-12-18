@@ -14,7 +14,7 @@ interface CartContextValue {
   itemCount: number;
   isLoading: boolean;
   error: unknown;
-  refetch: () => void;
+  refetch: () => Promise<unknown>;
   add: (productId: string, variantId: string | null, quantity: number) => Promise<void>;
   update: (lineId: string, quantity: number) => Promise<void>;
   remove: (lineId: string) => Promise<void>;
@@ -81,7 +81,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       itemCount: cart?.summary.itemCount ?? 0,
       isLoading: serverCart.isLoading,
       error: serverCart.error,
-      refetch: () => void serverCart.refetch(),
+      refetch: () => serverCart.refetch(),
       add: async (productId, variantId, quantity) => {
         await mutation.mutateAsync({ type: "add", productId, variantId, quantity });
       },
@@ -145,7 +145,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       itemCount,
       isLoading: productQueries.some((query) => query.isLoading),
       error: productQueries.find((query) => query.error)?.error ?? null,
-      refetch: () => productQueries.forEach((query) => void query.refetch()),
+      refetch: () => Promise.all(productQueries.map((query) => query.refetch())),
       add: async (productId, variantId, quantity) => guestCart.add(productId, variantId, quantity),
       update: async (lineId, quantity) => guestCart.update(lineId, quantity),
       remove: async (lineId) => guestCart.remove(lineId),
