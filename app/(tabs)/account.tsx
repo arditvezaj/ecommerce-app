@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Alert, Linking, ScrollView, View } from "react-native";
 
-import { LanguageBadge } from "@/components/settings/Sheet";
+import { PreferencesSection } from "@/components/settings/PreferencesSection";
 import { CountBadge, Row, Section } from "@/components/ui/Bits";
 import { Button } from "@/components/ui/Button";
 import { RemoteImage } from "@/components/ui/RemoteImage";
@@ -12,24 +12,15 @@ import { useRefreshControl } from "@/hooks/useRefreshControl";
 import { useFormatDate, useStoreConfig } from "@/hooks/useStore";
 import { useTheme } from "@/hooks/useTheme";
 import { api, queryKeys } from "@/lib/api/store";
-import { useAppearancePreference, type AppearancePreference } from "@/lib/appearance";
-import { LANGUAGES, useI18n } from "@/lib/i18n";
+import { useT } from "@/lib/i18n";
 import { useAuth } from "@/providers/AuthProvider";
-import { useStaff } from "@/providers/StaffProvider";
 
 export default function AccountScreen() {
   const { colors } = useTheme();
   const { status, customer, signOut, setCustomer } = useAuth();
-  const { status: staffStatus, user: staffUser } = useStaff();
   const config = useStoreConfig();
-  const { t, language } = useI18n();
+  const t = useT();
   const formatDate = useFormatDate();
-  const appearancePreference = useAppearancePreference();
-  const appearanceOptions: { value: AppearancePreference; label: string }[] = [
-    { value: "system", label: t("nav.appearanceSystem") },
-    { value: "light", label: t("nav.appearanceLight") },
-    { value: "dark", label: t("nav.appearanceDark") },
-  ];
   const signedIn = status === "signedIn";
   const unread = useQuery({ queryKey: queryKeys.unreadCount, queryFn: api.notifications.unreadCount, enabled: signedIn });
   const supportEmail = config.data?.supportEmail;
@@ -109,31 +100,16 @@ export default function AccountScreen() {
         </>
       ) : null}
 
-      <Section title={t("nav.sectionPreferences")}>
-        <Row
-          first
-          icon="language-outline"
-          title={t("nav.language")}
-          subtitle={LANGUAGES.find((item) => item.code === language)?.name}
-          trailing={<LanguageBadge language={language} size={26} />}
-          onPress={() => router.push("/settings/language")}
-        />
-        <Row
-          icon={appearancePreference === "dark" ? "moon-outline" : appearancePreference === "light" ? "sunny-outline" : "contrast-outline"}
-          title={t("nav.appearance")}
-          subtitle={appearanceOptions.find((option) => option.value === appearancePreference)?.label}
-          onPress={() => router.push("/settings/appearance")}
-        />
-      </Section>
+      <PreferencesSection />
 
-      {/* Managers, workers and interns; administrators use the web panel. */}
+      {/* Managers, workers and interns; administrators use the web panel. A signed-in worker never sees the shop. */}
       <Section>
         <Row
           first
           icon="briefcase-outline"
           title={t("staff.staffMode")}
-          subtitle={staffStatus === "signedIn" && staffUser ? `${staffUser.name} · ${staffUser.roleName}` : t("staff.staffModeSubtitle")}
-          onPress={() => router.push(staffStatus === "signedIn" ? "/staff/orders" : "/staff/sign-in")}
+          subtitle={t("staff.staffModeSubtitle")}
+          onPress={() => router.push("/staff/sign-in")}
         />
       </Section>
 

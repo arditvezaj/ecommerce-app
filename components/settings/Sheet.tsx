@@ -8,7 +8,7 @@ import { radius, screenPadding, spacing } from "@/constants/theme";
 import { useBottomPadding } from "@/hooks/useBottomPadding";
 import { useTheme } from "@/hooks/useTheme";
 import type { Language } from "@/lib/i18n";
-import { LANGUAGES, useT } from "@/lib/i18n";
+import { LANGUAGES, useI18n, useT } from "@/lib/i18n";
 
 /**
  * Body of a settings bottom sheet (a `formSheet` route sized to its content): title,
@@ -96,6 +96,38 @@ export function OptionCard({
         ) : null}
       </View>
       <Ionicons name={selected ? "checkmark-circle" : "ellipse-outline"} size={24} color={selected ? colors.accent : colors.textSubtle} />
+    </Pressable>
+  );
+}
+
+/** Small pill (flag + language name) that opens the language sheet; for screens with no settings list, like sign-in. */
+export function LanguageButton() {
+  const { colors } = useTheme();
+  const { t, language } = useI18n();
+  const item = LANGUAGES.find((entry) => entry.code === language);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${t("nav.language")}: ${item?.name ?? language}`}
+      hitSlop={6}
+      onPress={() => router.push("/settings/language")}
+      style={({ pressed }) => ({
+        flexDirection: "row",
+        alignItems: "center",
+        gap: spacing.xs,
+        height: 34,
+        paddingLeft: spacing.xs,
+        paddingRight: spacing.sm,
+        borderRadius: radius.full,
+        backgroundColor: colors.surfaceMuted,
+        opacity: pressed ? 0.6 : 1,
+      })}
+    >
+      <LanguageBadge language={language} size={24} />
+      <Text variant="footnote" style={{ fontWeight: "600" }}>
+        {item?.name ?? language}
+      </Text>
+      <Ionicons name="chevron-down" size={14} color={colors.textMuted} />
     </Pressable>
   );
 }

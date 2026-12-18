@@ -170,12 +170,25 @@ export default function HomeScreen() {
   );
 }
 
-/** The store's own logo from settings, or the bundled AG Market icon. */
+/**
+ * The store's own logo from settings, or the bundled AG Market icon (same as the
+ * web panel). The logo is swapped in place at the same URL, so it skips the disk
+ * cache and is fetched fresh on each launch instead of showing an old copy.
+ */
 function StoreLogo({ uri }: { uri: string | null | undefined }) {
   const t = useT();
   const size = 44;
   if (uri) {
-    return <RemoteImage uri={uri} alt={t("home.storeLogo")} style={{ width: size, height: size, borderRadius: radius.md }} iconSize={18} contentFit="cover" />;
+    return (
+      <RemoteImage
+        uri={uri}
+        alt={t("home.storeLogo")}
+        style={{ width: size, height: size, borderRadius: radius.md }}
+        iconSize={18}
+        contentFit="cover"
+        cachePolicy="memory"
+      />
+    );
   }
   return (
     <Image

@@ -15,7 +15,7 @@ import { I18nProvider, useT } from "@/lib/i18n";
 import { orderIdFromNotification, staffTargetFromNotification } from "@/lib/push";
 import { AuthProvider, useAuth } from "@/providers/AuthProvider";
 import { CartProvider } from "@/providers/CartProvider";
-import { StaffProvider } from "@/providers/StaffProvider";
+import { StaffProvider, useStaff } from "@/providers/StaffProvider";
 
 void SplashScreen.preventAutoHideAsync();
 // Restore the saved Light/Dark choice while the splash screen is still up.
@@ -50,13 +50,17 @@ export default function RootLayout() {
 function Navigation() {
   const { colors, scheme } = useTheme();
   const { status } = useAuth();
+  const { status: staffStatus } = useStaff();
   const t = useT();
+  const loading = status === "loading" || staffStatus === "loading";
+  // A signed-in manager, worker or intern is locked into staff mode: no shop, no shopper sign-in.
+  const staffSignedIn = staffStatus === "signedIn";
 
-  // Keep the splash up until the stored session has been checked, so the
-  // account screen never flashes "signed out" on launch.
+  // Keep the splash up until both stored sessions have been checked, so the
+  // account screen never flashes "signed out" and staff never glimpse the shop on launch.
   useEffect(() => {
-    if (status !== "loading") void SplashScreen.hideAsync();
-  }, [status]);
+    if (!loading) void SplashScreen.hideAsync();
+  }, [loading]);
 
   // Opening a push goes straight to its order (or, for staff alerts, the staff screen).
   useEffect(() => {
@@ -106,7 +110,7 @@ function Navigation() {
     contentStyle: { backgroundColor: colors.background },
   } as const;
 
-  if (status === "loading") return null;
+  if (loading) return null;
 
   return (
     <ThemeProvider value={navTheme}>
@@ -120,37 +124,43 @@ function Navigation() {
           contentStyle: { backgroundColor: colors.background },
         }}
       >
-        <Stack.Screen
-          name="(tabs)"
-          options={({ route }) => {
-            const tab = getFocusedRouteNameFromRoute(route) ?? "index";
-            return {
-              headerShown: tab !== "index",
-              title: tabTitles[tab] ?? "",
-              headerTitleAlign: "left",
-              headerTitleStyle: { fontWeight: "700", fontSize: 20 },
-            };
-          }}
-        />
-        <Stack.Screen name="product/[id]" options={{ title: "", headerTransparent: true, headerStyle: { backgroundColor: "transparent" } }} />
-        <Stack.Screen name="product/[id]/reviews" options={{ title: t("nav.reviews") }} />
-        <Stack.Screen name="product/[id]/write-review" options={{ title: t("nav.writeReview"), presentation: "modal" }} />
-        <Stack.Screen name="checkout" options={{ title: t("nav.checkout") }} />
-        <Stack.Screen name="orders" options={{ title: t("nav.myOrders") }} />
-        <Stack.Screen name="orders/[id]" options={{ title: t("nav.order") }} />
-        <Stack.Screen name="addresses" options={{ title: t("nav.addresses") }} />
-        <Stack.Screen name="addresses/edit" options={{ title: t("nav.address"), presentation: "modal" }} />
-        <Stack.Screen name="notifications" options={{ title: t("nav.notifications") }} />
-        <Stack.Screen name="account/edit" options={{ title: t("nav.editProfile") }} />
-        <Stack.Screen name="account/password" options={{ title: t("nav.changePassword") }} />
-        <Stack.Screen name="account/delete" options={{ title: t("nav.deleteAccount") }} />
-        <Stack.Screen name="account/reviews" options={{ title: t("nav.myReviews") }} />
-        <Stack.Screen name="auth/sign-in" options={{ title: "", presentation: "modal" }} />
-        <Stack.Screen name="auth/sign-up" options={{ title: "", presentation: "modal" }} />
-        <Stack.Screen name="staff/(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="staff/sign-in" options={{ title: "", presentation: "modal" }} />
-        <Stack.Screen name="staff/order/[id]" options={{ title: t("staff.tabOrders") }} />
-        <Stack.Screen name="staff/product/[id]" options={{ title: "" }} />
+        {/* The shop and both sign-in screens: only while no staff member is signed in. */}
+        <Stack.Protected guard={!staffSignedIn} redirectTo="staff/(tabs)">
+          <Stack.Screen
+            name="(tabs)"
+            options={({ route }) => {
+              const tab = getFocusedRouteNameFromRoute(route) ?? "index";
+              return {
+                headerShown: tab !== "index",
+                title: tabTitles[tab] ?? "",
+                headerTitleAlign: "left",
+                headerTitleStyle: { fontWeight: "700", fontSize: 20 },
+              };
+            }}
+          />
+          <Stack.Screen name="product/[id]" options={{ title: "", headerTransparent: true, headerStyle: { backgroundColor: "transparent" } }} />
+          <Stack.Screen name="product/[id]/reviews" options={{ title: t("nav.reviews") }} />
+          <Stack.Screen name="product/[id]/write-review" options={{ title: t("nav.writeReview"), presentation: "modal" }} />
+          <Stack.Screen name="checkout" options={{ title: t("nav.checkout") }} />
+          <Stack.Screen name="orders" options={{ title: t("nav.myOrders") }} />
+          <Stack.Screen name="orders/[id]" options={{ title: t("nav.order") }} />
+          <Stack.Screen name="addresses" options={{ title: t("nav.addresses") }} />
+          <Stack.Screen name="addresses/edit" options={{ title: t("nav.address"), presentation: "modal" }} />
+          <Stack.Screen name="notifications" options={{ title: t("nav.notifications") }} />
+          <Stack.Screen name="account/edit" options={{ title: t("nav.editProfile") }} />
+          <Stack.Screen name="account/password" options={{ title: t("nav.changePassword") }} />
+          <Stack.Screen name="account/delete" options={{ title: t("nav.deleteAccount") }} />
+          <Stack.Screen name="account/reviews" options={{ title: t("nav.myReviews") }} />
+          <Stack.Screen name="auth/sign-in" options={{ title: "", presentation: "modal" }} />
+          <Stack.Screen name="auth/sign-up" options={{ title: "", presentation: "modal" }} />
+          <Stack.Screen name="staff/sign-in" options={{ title: "", presentation: "modal" }} />
+        </Stack.Protected>
+        {/* Staff mode: only while signed in. Signing in drops the shop from history, so there's nothing to go back to. */}
+        <Stack.Protected guard={staffSignedIn} redirectTo="staff/sign-in">
+          <Stack.Screen name="staff/(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="staff/order/[id]" options={{ title: t("staff.tabOrders") }} />
+          <Stack.Screen name="staff/product/[id]" options={{ title: "" }} />
+        </Stack.Protected>
         <Stack.Screen name="settings/language" options={settingsSheet} />
         <Stack.Screen name="settings/appearance" options={settingsSheet} />
         <Stack.Screen name="+not-found" options={{ title: t("nav.notFound") }} />

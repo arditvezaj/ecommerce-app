@@ -12,12 +12,15 @@ export function RemoteImage({
   alt,
   iconSize = 28,
   contentFit = "cover",
+  cachePolicy,
 }: {
   uri: string | null | undefined;
   style?: StyleProp<ImageStyle>;
   alt?: string;
   iconSize?: number;
   contentFit?: "cover" | "contain";
+  /** Pass "memory" for images replaced in place at the same URL, so a stale disk copy is never shown. */
+  cachePolicy?: "none" | "disk" | "memory" | "memory-disk";
 }) {
   const { colors } = useTheme();
   const source = resolveImageUrl(uri);
@@ -39,6 +42,7 @@ export function RemoteImage({
       source={{ uri: source }}
       style={[{ backgroundColor: colors.surfaceMuted }, style]}
       contentFit={contentFit}
+      cachePolicy={cachePolicy}
       transition={200}
       accessibilityLabel={alt}
       onError={() => setFailedSource(source)}

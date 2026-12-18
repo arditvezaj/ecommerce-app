@@ -24,17 +24,22 @@ export default function StaffScanScreen() {
   const { colors } = useTheme();
   const [permission, requestPermission] = useCameraPermissions();
   const [focused, setFocused] = useState(false);
+  // The camera stays off until staff press Start scanning.
+  const [scanning, setScanning] = useState(false);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // The camera reports the same code many times a second; handle one at a time.
   const lastScan = useRef<{ value: string; at: number } | null>(null);
 
-  // The camera only runs while this tab is on screen.
+  // The camera only runs while this tab is on screen, and leaving the tab stops it.
   useFocusEffect(
     useCallback(() => {
       setFocused(true);
-      return () => setFocused(false);
+      return () => {
+        setFocused(false);
+        setScanning(false);
+      };
     }, []),
   );
 
@@ -65,6 +70,13 @@ export default function StaffScanScreen() {
   };
 
   const cameraAvailable = Platform.OS !== "web";
+  const cameraReady = cameraAvailable && !!permission?.granted;
+
+  const toggleScanning = () => {
+    void Haptics.selectionAsync();
+    lastScan.current = null;
+    setScanning((on) => !on);
+  };
 
   return (
     <KeyboardAvoider>
@@ -76,6 +88,8 @@ export default function StaffScanScreen() {
             <CameraPlaceholder icon="camera-outline" title={t("staff.cameraPermissionTitle")} message={t("staff.cameraPermissionMessage")}>
               {permission.canAskAgain ? <Button title={t("staff.allowCamera")} size="sm" onPress={() => void requestPermission()} /> : null}
             </CameraPlaceholder>
+          ) : !scanning ? (
+            <CameraPlaceholder icon="videocam-off-outline" title={t("staff.cameraOffTitle")} message={t("staff.cameraOffMessage")} />
           ) : focused ? (
             <CameraView
               style={{ flex: 1 }}
@@ -85,6 +99,15 @@ export default function StaffScanScreen() {
             />
           ) : null}
         </View>
+
+        {cameraReady ? (
+          <Button
+            title={scanning ? t("staff.stopScan") : t("staff.startScan")}
+            icon={scanning ? "stop-circle-outline" : "scan-outline"}
+            variant={scanning ? "secondary" : "primary"}
+            onPress={toggleScanning}
+          />
+        ) : null}
 
         <Text variant="subhead" tone="muted" style={{ textAlign: "center" }}>
           {t("staff.scanHint")}
@@ -116,7 +139,7 @@ function CameraPlaceholder({
   message,
   children,
 }: {
-  icon: "camera-outline" | "barcode-outline";
+  icon: "camera-outline" | "barcode-outline" | "videocam-off-outline";
   title?: string;
   message: string;
   children?: React.ReactNode;

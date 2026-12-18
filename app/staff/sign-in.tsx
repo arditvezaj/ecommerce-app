@@ -1,7 +1,8 @@
-import { router } from "expo-router";
+import { router, Stack } from "expo-router";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
 
+import { LanguageButton } from "@/components/settings/Sheet";
 import { Button } from "@/components/ui/Button";
 import { KeyboardAvoider, keyboardScrollProps } from "@/components/ui/KeyboardAvoider";
 import { InlineNotice } from "@/components/ui/States";
@@ -39,6 +40,7 @@ export default function StaffSignInScreen() {
 
   return (
     <KeyboardAvoider>
+      <Stack.Screen options={{ headerRight: () => <LanguageButton /> }} />
       <ScrollView contentContainerStyle={{ padding: screenPadding, paddingTop: spacing.xl, gap: spacing.xl, paddingBottom: bottomPadding }} {...keyboardScrollProps}>
         <View style={{ gap: spacing.xs }}>
           <Text variant="display">{t("staff.signInTitle")}</Text>

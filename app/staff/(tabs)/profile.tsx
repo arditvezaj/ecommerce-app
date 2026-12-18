@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { Alert, ScrollView, View } from "react-native";
 
+import { PreferencesSection } from "@/components/settings/PreferencesSection";
 import { Row, Section } from "@/components/ui/Bits";
 import { RemoteImage } from "@/components/ui/RemoteImage";
 import { Text } from "@/components/ui/Text";
@@ -54,9 +55,11 @@ export default function StaffProfileScreen() {
         <Row first icon="id-card-outline" title={t("staff.role")} value={user.roleName} />
       </Section>
 
+      <PreferencesSection />
+
+      {/* No way back to the shop while signed in: signing out is the only exit from staff mode. */}
       <Section>
-        <Row first icon="storefront-outline" title={t("staff.backToShop")} onPress={() => router.replace("/account")} />
-        <Row icon="log-out-outline" title={t("common.signOut")} destructive onPress={confirmSignOut} />
+        <Row first icon="log-out-outline" title={t("common.signOut")} destructive onPress={confirmSignOut} />
       </Section>
     </ScrollView>
   );
