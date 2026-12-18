@@ -12,7 +12,8 @@ import product from "./product";
 import promo from "./promo";
 import reviews from "./reviews";
 import shop from "./shop";
+import staff from "./staff";
 import ui from "./ui";
 import wishlist from "./wishlist";
 
-export const namespaces = { account, addresses, auth, cart, checkout, common, home, nav, notifications, orders, product, promo, reviews, shop, ui, wishlist };
+export const namespaces = { account, addresses, auth, cart, checkout, common, home, nav, notifications, orders, product, promo, reviews, shop, staff, ui, wishlist };

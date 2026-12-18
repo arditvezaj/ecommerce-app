@@ -79,6 +79,8 @@ export default function SignInScreen() {
           </Text>
           <Button title={t("auth.createAnAccount")} variant="ghost" onPress={() => router.replace("/auth/sign-up")} />
         </View>
+
+        <Button title={t("staff.staffLink")} variant="ghost" size="sm" icon="briefcase-outline" onPress={() => router.replace("/staff/sign-in")} />
       </ScrollView>
     </KeyboardAvoider>
   );

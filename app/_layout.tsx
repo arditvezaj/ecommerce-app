@@ -12,9 +12,10 @@ import { useTheme } from "@/hooks/useTheme";
 import { ApiError } from "@/lib/api/client";
 import { appearance } from "@/lib/appearance";
 import { I18nProvider, useT } from "@/lib/i18n";
-import { orderIdFromNotification } from "@/lib/push";
+import { orderIdFromNotification, staffTargetFromNotification } from "@/lib/push";
 import { AuthProvider, useAuth } from "@/providers/AuthProvider";
 import { CartProvider } from "@/providers/CartProvider";
+import { StaffProvider } from "@/providers/StaffProvider";
 
 void SplashScreen.preventAutoHideAsync();
 // Restore the saved Light/Dark choice while the splash screen is still up.
@@ -35,9 +36,11 @@ export default function RootLayout() {
     <QueryClientProvider client={queryClient}>
       <I18nProvider>
         <AuthProvider>
-          <CartProvider>
-            <Navigation />
-          </CartProvider>
+          <StaffProvider>
+            <CartProvider>
+              <Navigation />
+            </CartProvider>
+          </StaffProvider>
         </AuthProvider>
       </I18nProvider>
     </QueryClientProvider>
@@ -55,10 +58,16 @@ function Navigation() {
     if (status !== "loading") void SplashScreen.hideAsync();
   }, [status]);
 
-  // Opening a push about an order goes straight to that order.
+  // Opening a push goes straight to its order (or, for staff alerts, the staff screen).
   useEffect(() => {
     if (Platform.OS === "web") return;
     const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
+      const staffTarget = staffTargetFromNotification(response);
+      if (staffTarget) {
+        if (staffTarget.kind === "order") router.push({ pathname: "/staff/order/[id]", params: { id: staffTarget.id } });
+        else router.push({ pathname: "/staff/product/[id]", params: { id: staffTarget.id } });
+        return;
+      }
       const orderId = orderIdFromNotification(response);
       if (orderId) router.push({ pathname: "/orders/[id]", params: { id: orderId } });
     });
@@ -138,6 +147,10 @@ function Navigation() {
         <Stack.Screen name="account/reviews" options={{ title: t("nav.myReviews") }} />
         <Stack.Screen name="auth/sign-in" options={{ title: "", presentation: "modal" }} />
         <Stack.Screen name="auth/sign-up" options={{ title: "", presentation: "modal" }} />
+        <Stack.Screen name="staff/(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="staff/sign-in" options={{ title: "", presentation: "modal" }} />
+        <Stack.Screen name="staff/order/[id]" options={{ title: t("staff.tabOrders") }} />
+        <Stack.Screen name="staff/product/[id]" options={{ title: "" }} />
         <Stack.Screen name="settings/language" options={settingsSheet} />
         <Stack.Screen name="settings/appearance" options={settingsSheet} />
         <Stack.Screen name="+not-found" options={{ title: t("nav.notFound") }} />

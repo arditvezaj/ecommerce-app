@@ -14,10 +14,12 @@ import { api, queryKeys } from "@/lib/api/store";
 import { useAppearancePreference, type AppearancePreference } from "@/lib/appearance";
 import { LANGUAGES, useI18n } from "@/lib/i18n";
 import { useAuth } from "@/providers/AuthProvider";
+import { useStaff } from "@/providers/StaffProvider";
 
 export default function AccountScreen() {
   const { colors } = useTheme();
   const { status, customer, signOut } = useAuth();
+  const { status: staffStatus, user: staffUser } = useStaff();
   const config = useStoreConfig();
   const { t, language } = useI18n();
   const formatDate = useFormatDate();
@@ -115,6 +117,17 @@ export default function AccountScreen() {
           title={t("nav.appearance")}
           subtitle={appearanceOptions.find((option) => option.value === appearancePreference)?.label}
           onPress={() => router.push("/settings/appearance")}
+        />
+      </Section>
+
+      {/* Managers, workers and interns; administrators use the web panel. */}
+      <Section>
+        <Row
+          first
+          icon="briefcase-outline"
+          title={t("staff.staffMode")}
+          subtitle={staffStatus === "signedIn" && staffUser ? `${staffUser.name} · ${staffUser.roleName}` : t("staff.staffModeSubtitle")}
+          onPress={() => router.push(staffStatus === "signedIn" ? "/staff/orders" : "/staff/sign-in")}
         />
       </Section>
 
