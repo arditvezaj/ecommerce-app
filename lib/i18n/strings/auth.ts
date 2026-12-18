@@ -41,4 +41,17 @@ export default defineStrings({
     minLength: "Najmanje 8 karaktera",
     haveAccount: "Već imaš nalog?",
   },
+  de: {
+    welcomeBack: "Willkommen zurück",
+    signInSubtitle: "Melde dich an, um zu bestellen, Bestellungen zu verfolgen und deinen Warenkorb zu synchronisieren.",
+    newHere: "Neu hier?",
+    createAnAccount: "Konto erstellen",
+    signUpSubtitle: "Es dauert weniger als eine Minute.",
+    fullName: "Vollständiger Name",
+    phoneOptional: "Telefon (optional)",
+    enterName: "Gib deinen Namen ein",
+    enterValidEmail: "Gib eine gültige E-Mail-Adresse ein",
+    minLength: "Mindestens 8 Zeichen",
+    haveAccount: "Du hast schon ein Konto?",
+  },
 });

@@ -26,4 +26,12 @@ export default defineStrings({
     emptyMessage: "Ovde će se pojaviti ažuriranja porudžbina i novosti.",
     refresh: "Osveži",
   },
+  de: {
+    markAllRead: "Alle als gelesen markieren",
+    unread: "Ungelesen",
+    deleteTitle: "Benachrichtigung löschen?",
+    emptyTitle: "Du bist auf dem neuesten Stand",
+    emptyMessage: "Bestellupdates und Neuigkeiten erscheinen hier.",
+    refresh: "Aktualisieren",
+  },
 });

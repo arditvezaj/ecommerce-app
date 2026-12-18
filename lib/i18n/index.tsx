@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { createContext, use, useEffect, useState, type ReactNode } from "react";
 
 import { storage } from "@/lib/storage";
@@ -19,7 +20,7 @@ let current: Language = DEFAULT_LANGUAGE;
 
 function lookup(language: Language, key: string): string | undefined {
   const dot = key.indexOf(".");
-  const namespace = namespaces[key.slice(0, dot) as keyof Namespaces] as { en: Record<string, string>; sq: Record<string, string>; sr: Record<string, string> } | undefined;
+  const namespace = namespaces[key.slice(0, dot) as keyof Namespaces] as Record<Language, Record<string, string>> | undefined;
   const name = key.slice(dot + 1);
   return namespace?.[language][name] ?? namespace?.en[name];
 }
@@ -69,6 +70,7 @@ const I18nContext = createContext<I18nValue | null>(null);
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [language, setLanguageState] = useState<Language | null>(null);
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     let cancelled = false;
@@ -93,6 +95,9 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     current = next;
     setLanguageState(next);
     void storage.set(STORAGE_KEY, next);
+    // The API writes notifications, cart messages and errors in the language we
+    // send; refetch what is cached so it follows the switch.
+    void queryClient.invalidateQueries();
   };
 
   const value: I18nValue = {

@@ -39,4 +39,16 @@ export default defineStrings({
     categoryLabel_few: "{name}, {count} proizvoda",
     categoryLabel_other: "{name}, {count} proizvoda",
   },
+  de: {
+    greeting: "Hallo, {name}",
+    searchHint: "Produkte, Marken suchen…",
+    refreshFailed: "Aktualisierung fehlgeschlagen. Gespeicherte Ergebnisse werden angezeigt.",
+    categories: "Kategorien",
+    newArrivals: "Neuheiten",
+    noProducts: "Noch keine Produkte",
+    noProductsMessage: "Neue Produkte erscheinen hier, sobald sie hinzugefügt werden.",
+    storeLogo: "Shop-Logo",
+    categoryLabel_one: "{name}, {count} Produkt",
+    categoryLabel_other: "{name}, {count} Produkte",
+  },
 });

@@ -30,4 +30,13 @@ export default defineStrings({
     codeSavedLabel: "Kod {code} je sačuvan za plaćanje",
     minimumOrder: "Minimalna porudžbina {amount}",
   },
+  de: {
+    endsToday: "Endet heute",
+    endsIn_one: "Endet in {count} Tag",
+    endsIn_other: "Endet in {count} Tagen",
+    savedForCheckout: "Für die Kasse gespeichert",
+    useCodeLabel: "Code {code} an der Kasse verwenden",
+    codeSavedLabel: "Code {code} für die Kasse gespeichert",
+    minimumOrder: "Mindestbestellwert {amount}",
+  },
 });

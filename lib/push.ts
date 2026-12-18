@@ -24,15 +24,19 @@ function projectId(): string | undefined {
   return Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
 }
 
+/** The Android channel pushes arrive on; its name shows in system settings, in the app language. */
+async function ensureChannel() {
+  if (Platform.OS !== "android") return;
+  await Notifications.setNotificationChannelAsync("default", {
+    name: translate("nav.orderUpdatesChannel"),
+    importance: AndroidImportance.DEFAULT,
+  });
+}
+
 /** Asks for permission and returns this device's Expo push token, or null. */
 async function devicePushToken(): Promise<string | null> {
   if (!pushSupported()) return null;
-  if (Platform.OS === "android") {
-    await Notifications.setNotificationChannelAsync("default", {
-      name: translate("nav.orderUpdatesChannel"),
-      importance: AndroidImportance.DEFAULT,
-    });
-  }
+  await ensureChannel();
   let { status } = await Notifications.getPermissionsAsync();
   if (status !== "granted") ({ status } = await Notifications.requestPermissionsAsync());
   if (status !== "granted") return null;
@@ -48,6 +52,23 @@ export async function registerForPush(): Promise<void> {
     registeredToken = token;
   } catch (error) {
     console.warn("Push registration failed", error);
+  }
+}
+
+/**
+ * Pushes are written in the language a device registered with (sent as
+ * Accept-Language), so after the language changes, register the tokens
+ * already in use again. Asks for nothing and never throws.
+ */
+export async function refreshPushLanguage(): Promise<void> {
+  try {
+    if (!registeredToken && !registeredStaffToken) return;
+    await ensureChannel();
+    const platform = Platform.OS as "ios" | "android";
+    if (registeredToken) await api.devices.register(registeredToken, platform);
+    if (registeredStaffToken) await staffApi.devices.register(registeredStaffToken, platform);
+  } catch (error) {
+    console.warn("Push language update failed", error);
   }
 }
 

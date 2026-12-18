@@ -42,4 +42,17 @@ export default defineStrings({
     signInToCheckout: "Prijavi se za plaćanje",
     removeItem: "Ukloni {name}",
   },
+  de: {
+    signInNotice: "Melde dich an, um zu bestellen und deinen Warenkorb zu synchronisieren.",
+    freeShippingNotice: "Noch {amount} bis zum kostenlosen Versand.",
+    unavailableNotice: "Einige Artikel sind nicht verfügbar und werden bei der Bestellung nicht berücksichtigt.",
+    emptyTitle: "Dein Warenkorb ist leer",
+    emptyMessage: "Artikel, die du hinzufügst, erscheinen hier.",
+    startShopping: "Jetzt einkaufen",
+    subtotalItems_one: "Zwischensumme ({count} Artikel)",
+    subtotalItems_other: "Zwischensumme ({count} Artikel)",
+    calculatedAtCheckout: "Versand und Rabatte werden an der Kasse berechnet.",
+    signInToCheckout: "Zum Bestellen anmelden",
+    removeItem: "{name} entfernen",
+  },
 });

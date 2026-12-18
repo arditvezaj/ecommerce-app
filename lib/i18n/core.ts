@@ -3,22 +3,23 @@
  *
  * Strings live in `lib/i18n/strings/<namespace>.ts`, one file per area of the app,
  * each holding all languages side by side. English is the source of truth for keys;
- * Albanian and Serbian must define every English key (TypeScript enforces it).
+ * Albanian, German and Serbian must define every English key (TypeScript enforces it).
  *
  * - Interpolation: "Hello {name}" + { name: "Ana" }.
  * - Plurals: define `key_one` / `key_other` (and `key_few` for Serbian) and call
  *   `t.plural("ns.key", count, params?)`; `{count}` is filled in automatically.
  */
 
-export type Language = "sq" | "sr" | "en";
+export type Language = "sq" | "en" | "de" | "sr";
 
 export const DEFAULT_LANGUAGE: Language = "sq";
 
 /** `flag` is an emoji flag; languages without one (Serbian) show their short code instead. */
 export const LANGUAGES: { code: Language; name: string; locale: string; flag?: string; short: string }[] = [
   { code: "sq", name: "Shqip", locale: "sq-AL", flag: "🇦🇱", short: "Sq" },
-  { code: "sr", name: "Srpski", locale: "sr-Latn-RS", short: "Sr" },
   { code: "en", name: "English", locale: "en-US", flag: "🇬🇧", short: "En" },
+  { code: "de", name: "Deutsch", locale: "de-DE", flag: "🇩🇪", short: "De" },
+  { code: "sr", name: "Srpski", locale: "sr-Latn-RS", short: "Sr" },
 ];
 
 export type Params = Record<string, string | number>;
@@ -26,11 +27,16 @@ export type Params = Record<string, string | number>;
 type Dict = Record<string, string>;
 
 /**
- * Declares one namespace. `sq` and `sr` must cover every English key; Serbian may add
+ * Declares one namespace. `sq`, `de` and `sr` must cover every English key; Serbian may add
  * `_few` plural forms the other languages don't need.
  */
-export function defineStrings<const T extends Dict>(strings: { en: T; sq: Record<keyof T, string>; sr: Record<keyof T, string> & Dict }) {
-  return strings as { en: T; sq: Dict; sr: Dict };
+export function defineStrings<const T extends Dict>(strings: {
+  en: T;
+  sq: Record<keyof T, string>;
+  de: Record<keyof T, string>;
+  sr: Record<keyof T, string> & Dict;
+}) {
+  return strings as { en: T; sq: Dict; de: Dict; sr: Dict };
 }
 
 /** CLDR plural category for the languages we ship. */

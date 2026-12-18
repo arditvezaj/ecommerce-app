@@ -23,4 +23,11 @@ export default defineStrings({
     emptyMessage: "Dodirni srce na bilo kom proizvodu da ga sačuvaš ovde.",
     browseProducts: "Pregledaj proizvode",
   },
+  de: {
+    signInTitle: "Speichere, was du liebst",
+    signInMessage: "Melde dich an, um eine Wunschliste zu führen, die dir auf allen Geräten folgt.",
+    emptyTitle: "Deine Wunschliste ist leer",
+    emptyMessage: "Tippe bei einem Produkt auf das Herz, um es hier zu speichern.",
+    browseProducts: "Produkte ansehen",
+  },
 });

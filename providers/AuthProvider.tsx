@@ -1,10 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { createContext, use, useEffect, useState, type ReactNode } from "react";
+import { createContext, use, useEffect, useRef, useState, type ReactNode } from "react";
 import { session } from "@/lib/api/client";
 import { api, queryKeys } from "@/lib/api/store";
 import type { AuthResponse, Customer } from "@/lib/api/types";
 import { guestCart } from "@/lib/guestCart";
-import { registerForPush, unregisterPush } from "@/lib/push";
+import { useI18n } from "@/lib/i18n";
+import { refreshPushLanguage, registerForPush, unregisterPush } from "@/lib/push";
 
 type Status = "loading" | "signedOut" | "signedIn";
 
@@ -38,6 +39,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       queryClient.removeQueries({ queryKey: key });
     }
   };
+
+  // Pushes (customer and staff) are written in the language the device registered
+  // with, so tell the backend when it changes. Skips the first render.
+  const { language } = useI18n();
+  const pushLanguage = useRef(language);
+  useEffect(() => {
+    if (pushLanguage.current === language) return;
+    pushLanguage.current = language;
+    void refreshPushLanguage();
+  }, [language]);
 
   // Restore the session on launch. The root layout keeps the splash up until this resolves.
   useEffect(() => {

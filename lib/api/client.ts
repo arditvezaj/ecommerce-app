@@ -12,6 +12,8 @@ export class ApiError extends Error {
     public status: number,
     public code?: string,
     public issues: string[] = [],
+    /** The server's stable error identifier, e.g. "coupon.expired"; the same in every language. */
+    public errorKey?: string,
   ) {
     super(message);
     this.name = "ApiError";
@@ -26,8 +28,8 @@ export class ApiError extends Error {
 /**
  * Text to show the customer for an error, always in the app's language.
  * - Network failures (status 0) already carry a translated message.
- * - 4xx responses carry the server's own message (validation, not found…), sent in the
- *   language we ask for with Accept-Language.
+ * - 4xx responses carry the server's own message and issues (validation, not found…),
+ *   which the API translates into the language we send as Accept-Language (sq, en, de, sr).
  * - 5xx responses and JS errors carry raw, usually English text ("Internal Server Error",
  *   "Cannot read property…"), so they get the translated fallback instead.
  */
@@ -165,8 +167,8 @@ export function createApiClient({ tokensKey, refreshPath }: { tokensKey: string;
     const text = await response.text();
     const data = text ? safeJson(text) : undefined;
     if (!response.ok) {
-      const payload = (data ?? {}) as { message?: string; code?: string; issues?: unknown };
-      throw new ApiError(payload.message || translate("common.requestFailed", { status: response.status }), response.status, payload.code, toIssues(payload.issues));
+      const payload = (data ?? {}) as { message?: string; code?: string; errorKey?: string; issues?: unknown };
+      throw new ApiError(payload.message || translate("common.requestFailed", { status: response.status }), response.status, payload.code, toIssues(payload.issues), payload.errorKey);
     }
     return data as T;
   }
