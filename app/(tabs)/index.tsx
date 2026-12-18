@@ -170,18 +170,19 @@ export default function HomeScreen() {
   );
 }
 
-/** The store's own logo from settings, or the bundled app mark. */
+/** The store's own logo from settings, or the bundled AG Market icon. */
 function StoreLogo({ uri }: { uri: string | null | undefined }) {
   const t = useT();
-  const { colors } = useTheme();
   const size = 44;
   if (uri) {
-    return <RemoteImage uri={uri} alt={t("home.storeLogo")} style={{ width: size, height: size, borderRadius: radius.md }} iconSize={18} contentFit="contain" />;
+    return <RemoteImage uri={uri} alt={t("home.storeLogo")} style={{ width: size, height: size, borderRadius: radius.md }} iconSize={18} contentFit="cover" />;
   }
   return (
-    <View style={{ width: size, height: size, borderRadius: radius.md, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center" }}>
-      <Image source={require("@/assets/images/logo.png")} style={{ width: 28, height: 28 }} tintColor={colors.accent} accessibilityLabel={t("home.storeLogo")} />
-    </View>
+    <Image
+      source={require("@/assets/images/icon.png")}
+      style={{ width: size, height: size, borderRadius: radius.md }}
+      accessibilityLabel={t("home.storeLogo")}
+    />
   );
 }
 
