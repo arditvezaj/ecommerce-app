@@ -61,7 +61,7 @@ function SheetBody({
 }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const currency = useStoreConfig().data?.currency ?? "USD";
+  const currency = useStoreConfig().data?.currency ?? "EUR";
   const t = useT();
 
   // A brand picked from a banner arrives as a slug; turn it into a selection here.

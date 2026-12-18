@@ -9,14 +9,14 @@ export function useStoreConfig() {
 
 const formatters = new Map<string, Intl.NumberFormat>();
 
-export function formatMoney(amount: number, currency = "USD", locale = currentLocale()) {
+export function formatMoney(amount: number, currency = "EUR", locale = currentLocale()) {
   const cacheKey = `${locale}|${currency}`;
   let formatter = formatters.get(cacheKey);
   if (!formatter) {
     try {
       formatter = new Intl.NumberFormat(locale, { style: "currency", currency });
     } catch {
-      formatter = new Intl.NumberFormat(locale, { style: "currency", currency: "USD" });
+      formatter = new Intl.NumberFormat(locale, { style: "currency", currency: "EUR" });
     }
     formatters.set(cacheKey, formatter);
   }
@@ -27,7 +27,7 @@ export function formatMoney(amount: number, currency = "USD", locale = currentLo
 export function useMoney() {
   const { data } = useStoreConfig();
   const { locale } = useI18n();
-  const currency = data?.currency ?? "USD";
+  const currency = data?.currency ?? "EUR";
   return (amount: number) => formatMoney(amount, currency, locale);
 }
 

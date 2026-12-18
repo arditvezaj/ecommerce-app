@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "ecommerce-app",
-    "slug": "ecommerce-app",
+    "name": "AG Market",
+    "slug": "ag-market",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "ecommerce-app",
+    "scheme": "agmarket",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
@@ -13,20 +13,22 @@
         "light": "./assets/images/icon.png",
         "dark": "./assets/images/icon-dark.png",
         "tinted": "./assets/images/icon-tinted.png"
-      }
+      },
+      "bundleIdentifier": "com.agmarket.app"
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "monochromeImage": "./assets/images/adaptive-icon-monochrome.png",
-        "backgroundColor": "#16150F"
-      }
+        "backgroundColor": "#0F6E5C"
+      },
+      "package": "com.agmarket.app"
     },
     "web": {
       "bundler": "metro",
       "output": "static",
       "favicon": "./assets/images/favicon.png",
-      "themeColor": "#16150F",
+      "themeColor": "#0F6E5C",
       "backgroundColor": "#F7F6F3"
     },
     "plugins": [

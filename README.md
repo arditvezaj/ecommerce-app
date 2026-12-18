@@ -13,7 +13,10 @@ Expo (SDK 58) shopping app for customers. It talks to the `/store/*` API of
    npx expo start
    ```
 
-Test account (seeded by the backend): `customer@example.test` / `password123`.
+Test accounts (seeded by the backend, password `password123`):
+
+- Customer: `customer@ag-market.com`
+- Staff mode: `manager@ag-market.com`, `worker@ag-market.com`, `intern@ag-market.com`
 
 ## Pointing the app at the API
 
@@ -22,7 +25,7 @@ on the same Wi-Fi reaches your computer, and web uses `http://localhost:4000`.
 To use another server, create `.env.local`:
 
 ```env
-EXPO_PUBLIC_API_URL=https://api.example.com
+EXPO_PUBLIC_API_URL=https://api.ag-market.com
 ```
 
 Restart `npx expo start` after changing it. For Expo web, add the web origin

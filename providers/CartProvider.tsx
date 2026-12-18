@@ -137,7 +137,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
             taxTotal: 0,
             shippingTotal: 0,
             total: subtotal,
-            currency: lines.length ? (productQueries[0]?.data?.currency ?? "USD") : "USD",
+            currency: lines.length ? (productQueries[0]?.data?.currency ?? "EUR") : "EUR",
             coupon: null,
             shippingMethod: null,
           }
