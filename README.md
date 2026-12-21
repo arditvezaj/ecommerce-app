@@ -1,50 +1,79 @@
-# Welcome to your Expo app 👋
+# Ecommerce Mobile
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+The customer shopping app for an ecommerce platform, built with React Native, Expo and TypeScript. It is one part of a three-part system: this mobile app for shoppers, a Next.js admin dashboard for staff, and a NestJS REST API behind both.
 
-## Get started
+> **Status: early development.** The home screen layout (search, category filters and product cards) is built with placeholder data. The Profile tab is still the Expo starter screen. The app is not connected to the API yet.
 
-1. Install dependencies
+## What's built so far
 
-   ```bash
-   npm install
-   ```
+- **Tab navigation** with Expo Router (file-based routing): Home and Profile tabs with Ionicons and haptic feedback on tab presses
+- **Home screen**
+  - Search input (`components/atoms/SearchInput.tsx`)
+  - Horizontal category filter list (`components/molecules/FilterItem.tsx`)
+  - Product card list (`components/molecules/CardItem.tsx`)
+- **Light and dark mode** through a shared color palette (`constants/Colors.ts`) and the `useColorScheme` hook
+- **Atomic component structure:** atoms → molecules, so small UI pieces are reused across screens
 
-2. Start the app
+## Tech stack
 
-   ```bash
-   npx expo start
-   ```
+| Area | Choice |
+| --- | --- |
+| Framework | React Native + Expo |
+| Language | TypeScript |
+| Navigation | Expo Router (bottom tabs) |
+| Icons | `@expo/vector-icons` (Ionicons) |
+| Images | `expo-image` |
+| Linting | ESLint (`eslint-config-expo`) |
 
-In the output, you'll find options to open the app in a
+## Project structure
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```
+app/
+  (tabs)/
+    _layout.tsx     # Bottom tab navigator (Home, Profile)
+    index.tsx       # Home: search, category filters, product cards
+    profile.tsx     # Profile (starter screen, to be replaced)
+  _layout.tsx       # Root layout and theme provider
+  +not-found.tsx    # Fallback route
+components/
+  atoms/            # Smallest UI pieces (SearchInput)
+  molecules/        # Composed pieces (CardItem, FilterItem)
+  ui/               # Platform-specific helpers (tab bar background, icons)
+constants/          # Colors and theme values
+hooks/              # useColorScheme, useThemeColor
+assets/             # Fonts and images
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+## Getting started
 
-## Learn more
+Requirements: Node.js 18 or newer, and the Expo Go app on a phone or an Android/iOS simulator.
 
-To learn more about developing your project with Expo, look at the following resources:
+```bash
+npm install
+npx expo start
+```
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+Then scan the QR code with Expo Go, or press `a` for Android, `i` for iOS, or `w` for web.
 
-## Join the community
+| Script | What it does |
+| --- | --- |
+| `npm start` | Starts the Expo dev server |
+| `npm run android` | Opens the app on an Android emulator |
+| `npm run ios` | Opens the app on an iOS simulator |
+| `npm run web` | Runs the app in the browser |
+| `npm run lint` | Runs ESLint |
 
-Join our community of developers creating universal apps.
+## Roadmap
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+- [ ] Connect to the store API: product catalog, categories and search
+- [ ] Product details screen
+- [ ] Cart and checkout
+- [ ] Customer sign-up, sign-in and secure token storage
+- [ ] Order history, wishlist and saved addresses
+- [ ] Profile screen to replace the Expo starter
+- [ ] Push notifications for order updates
+- [ ] Screenshots and a demo build in this README
+
+## License
+
+MIT
