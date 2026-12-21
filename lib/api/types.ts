@@ -296,7 +296,22 @@ export interface Order {
   paymentMethod: { id: string; name: string } | null;
   timeline: { id: string; status: string; label: string; description: string; happenedAt: string }[];
   canCancel: boolean;
+  /** Issued at checkout. Null for orders created outside the app (or if issuing failed); hide the invoice then. */
+  invoice: OrderInvoice | null;
   createdAt: string;
+}
+
+export interface OrderInvoice {
+  number: string;
+  issuedAt: string;
+  /** Bearer-protected PDF path, e.g. "/store/orders/<id>/invoice". */
+  url: string;
+}
+
+/** A link that downloads the invoice PDF without the Authorization header. Valid for 5 minutes. */
+export interface InvoiceLink {
+  url: string;
+  expiresAt: string;
 }
 
 export interface CheckoutInput {

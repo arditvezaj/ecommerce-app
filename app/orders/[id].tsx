@@ -1,9 +1,10 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { Alert, Pressable, ScrollView, View } from "react-native";
+import * as WebBrowser from "expo-web-browser";
+import { ActivityIndicator, Alert, Pressable, ScrollView, View } from "react-native";
 
-import { StatusBadge, SummaryLine } from "@/components/ui/Bits";
+import { Row, Section, StatusBadge, SummaryLine } from "@/components/ui/Bits";
 import { Button } from "@/components/ui/Button";
 import { RemoteImage } from "@/components/ui/RemoteImage";
 import { OrderDetailSkeleton } from "@/components/ui/Skeleton";
@@ -16,6 +17,7 @@ import { useFormatDate, useMoney } from "@/hooks/useStore";
 import { useTheme } from "@/hooks/useTheme";
 import { errorMessage } from "@/lib/api/client";
 import { api, queryKeys } from "@/lib/api/store";
+import { resolveServerUrl } from "@/lib/config";
 import { formatAddress } from "@/lib/format";
 import { useT, type TranslationKey } from "@/lib/i18n";
 
@@ -55,6 +57,17 @@ export default function OrderScreen() {
       queryClient.invalidateQueries({ queryKey: ["orders"] });
     },
     onError: (error) => Alert.alert(t("orders.cancelFailed"), errorMessage(error)),
+  });
+
+  // The PDF needs a bearer token, which a browser can't send, so ask for a short-lived signed
+  // link each time. The server builds it from its PUBLIC_BASE_URL, which may be `localhost`
+  // in development: resolveServerUrl points it at the API host this device actually reaches.
+  const invoice = useMutation({
+    mutationFn: () => api.orders.invoiceLink(id),
+    onSuccess: async ({ url }) => {
+      await WebBrowser.openBrowserAsync(resolveServerUrl(url) ?? url);
+    },
+    onError: (error) => Alert.alert(t("orders.invoiceFailed"), errorMessage(error)),
   });
 
   if (order.data === undefined) {
@@ -171,6 +184,20 @@ export default function OrderScreen() {
         {data.taxTotal > 0 ? <SummaryLine label={t("common.tax")} value={money(data.taxTotal)} /> : null}
         <SummaryLine label={t("common.total")} value={money(data.total)} strong />
       </View>
+
+      {/* Invoice */}
+      {data.invoice ? (
+        <Section title={t("orders.invoice")}>
+          <Row
+            first
+            icon="document-text-outline"
+            title={t("orders.viewInvoice")}
+            subtitle={t("orders.invoiceIssued", { number: data.invoice.number, date: formatDate(data.invoice.issuedAt) })}
+            onPress={invoice.isPending ? undefined : () => invoice.mutate()}
+            trailing={invoice.isPending ? <ActivityIndicator size="small" color={colors.textSubtle} /> : undefined}
+          />
+        </Section>
+      ) : null}
 
       {/* Delivery */}
       <View style={{ gap: spacing.sm }}>

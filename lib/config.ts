@@ -26,11 +26,11 @@ export const API_URL = resolveApiUrl();
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "0.0.0.0"]);
 
 /**
- * Makes image URLs from the API loadable on the device: relative paths get
- * the API origin, and URLs pointing at the backend's `localhost` are
- * rewritten to the API host the app actually talks to.
+ * Makes URLs from the API (images, signed download links) reachable from the
+ * device: relative paths get the API origin, and URLs pointing at the
+ * backend's `localhost` are rewritten to the API host the app actually talks to.
  */
-export function resolveImageUrl(url: string | null | undefined): string | null {
+export function resolveServerUrl(url: string | null | undefined): string | null {
   if (!url) return null;
   if (url.startsWith("/")) return `${API_URL}${url}`;
   const match = url.match(/^(https?:)\/\/([^/:]+)(:\d+)?(\/.*)?$/i);
@@ -39,3 +39,6 @@ export function resolveImageUrl(url: string | null | undefined): string | null {
   }
   return url;
 }
+
+/** Image URLs follow the same rules as any other server URL. */
+export const resolveImageUrl = resolveServerUrl;

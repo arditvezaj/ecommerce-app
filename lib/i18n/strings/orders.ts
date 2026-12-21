@@ -40,6 +40,11 @@ export default defineStrings({
     cancelTitle: "Cancel this order?",
     cancelMessage: "Items go back in stock and any promo code is released.",
     cancelFailed: "Couldn't cancel",
+    // Invoice
+    invoice: "Invoice",
+    viewInvoice: "View invoice (PDF)",
+    invoiceIssued: "{number} · issued {date}",
+    invoiceFailed: "Couldn't open the invoice",
   },
   sq: {
     filterAll: "Të gjitha",
@@ -74,6 +79,10 @@ export default defineStrings({
     cancelTitle: "Ta anulosh porosinë?",
     cancelMessage: "Artikujt kthehen në stok dhe kodi promocional lirohet.",
     cancelFailed: "Porosia nuk u anulua",
+    invoice: "Fatura",
+    viewInvoice: "Shiko faturën (PDF)",
+    invoiceIssued: "{number} · lëshuar më {date}",
+    invoiceFailed: "Fatura nuk u hap",
   },
   sr: {
     filterAll: "Sve",
@@ -109,6 +118,10 @@ export default defineStrings({
     cancelTitle: "Otkazati porudžbinu?",
     cancelMessage: "Artikli se vraćaju na stanje, a promo kod se oslobađa.",
     cancelFailed: "Otkazivanje nije uspelo",
+    invoice: "Račun",
+    viewInvoice: "Prikaži račun (PDF)",
+    invoiceIssued: "{number} · izdat {date}",
+    invoiceFailed: "Račun nije mogao da se otvori",
   },
   de: {
     filterAll: "Alle",
@@ -143,5 +156,9 @@ export default defineStrings({
     cancelTitle: "Diese Bestellung stornieren?",
     cancelMessage: "Die Artikel gehen zurück ins Lager und ein eventueller Gutscheincode wird freigegeben.",
     cancelFailed: "Stornierung fehlgeschlagen",
+    invoice: "Rechnung",
+    viewInvoice: "Rechnung ansehen (PDF)",
+    invoiceIssued: "{number} · ausgestellt am {date}",
+    invoiceFailed: "Rechnung konnte nicht geöffnet werden",
   },
 });

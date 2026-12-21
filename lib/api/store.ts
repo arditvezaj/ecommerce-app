@@ -11,6 +11,7 @@ import type {
   CheckoutInput,
   CouponValidation,
   Customer,
+  InvoiceLink,
   MyReview,
   NotificationsPage,
   Order,
@@ -83,6 +84,8 @@ export const api = {
     get: (id: string) => request<Order>(`/store/orders/${id}`),
     cancel: (id: string, reason?: string) =>
       request<Order>(`/store/orders/${id}/cancel`, { method: "POST", body: { reason } }),
+    /** Fresh signed link to the invoice PDF; request a new one each time, it expires after 5 minutes. */
+    invoiceLink: (id: string) => request<InvoiceLink>(`/store/orders/${id}/invoice/link`, { method: "POST" }),
   },
 
   addresses: {

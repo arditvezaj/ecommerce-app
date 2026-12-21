@@ -48,5 +48,9 @@ Restart `npx expo start` after changing it. For Expo web, add the web origin
 - **Push notifications** need a development build and an EAS project id
   (`eas init`). In Expo Go, on simulators, and on web, the app skips push
   registration; in-app notifications still work.
+- **Invoices:** orders placed in the app show an Invoice row on the order
+  screen. Tapping it asks the API for a 5-minute signed link and opens the PDF
+  in the in-app browser. Seeded orders have no invoice, so the row is hidden
+  for them; place an order to see it.
 - **Payments:** orders are created with payment `pending`. The backend has no
   payment provider yet.
