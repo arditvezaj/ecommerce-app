@@ -124,6 +124,9 @@ const statusTone: Record<string, "accent" | "warning" | "danger" | "muted" | "su
   refunded: "muted",
   approved: "success",
   rejected: "danger",
+  // Card payment events in an order's timeline.
+  paid: "success",
+  payment_failed: "danger",
 };
 
 /** Labels for the status values the API sends (orders and reviews). */
@@ -136,6 +139,8 @@ const statusLabel: Record<string, TranslationKey> = {
   refunded: "ui.statusRefunded",
   approved: "ui.statusApproved",
   rejected: "ui.statusRejected",
+  paid: "payment.paidTitle",
+  payment_failed: "payment.failedTitle",
 };
 
 export function StatusBadge({ status }: { status: string }) {

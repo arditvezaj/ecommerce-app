@@ -69,6 +69,13 @@ export default function SignInScreen() {
             returnKeyType="go"
             onSubmitEditing={submit}
           />
+          <Button
+            title={t("password.forgotLink")}
+            variant="ghost"
+            size="sm"
+            onPress={() => router.push({ pathname: "/auth/forgot-password", params: email.trim() ? { email: email.trim() } : {} })}
+            style={{ alignSelf: "flex-end", marginTop: -spacing.sm }}
+          />
         </View>
 
         {error ? <InlineNotice message={error} /> : null}

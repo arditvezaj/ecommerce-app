@@ -1,10 +1,11 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { Group, Option } from "@/components/checkout/Parts";
 import { SummaryLine } from "@/components/ui/Bits";
 import { Button } from "@/components/ui/Button";
 import { RemoteImage } from "@/components/ui/RemoteImage";
@@ -19,9 +20,11 @@ import { useMoney, useStoreConfig } from "@/hooks/useStore";
 import { useTheme } from "@/hooks/useTheme";
 import { errorMessage } from "@/lib/api/client";
 import { api, queryKeys } from "@/lib/api/store";
+import { payAndOpenOrder } from "@/lib/checkoutFlow";
 import { formatAddress } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { pendingCoupon } from "@/lib/pendingCoupon";
+import { cardPaymentsSupported, isCardMethod } from "@/lib/payments";
 
 export default function CheckoutScreen() {
   const { colors } = useTheme();
@@ -47,7 +50,11 @@ export default function CheckoutScreen() {
     ? pickedAddressId
     : ((addresses.data?.find((a) => a.isDefault) ?? addresses.data?.[0])?.id ?? null);
   const shippingId = pickedShippingId ?? config.data?.shippingMethods[0]?.id ?? null;
-  const paymentId = pickedPaymentId ?? config.data?.paymentMethods[0]?.id ?? null;
+  // Card methods need the native Stripe sheet, so web offers only the others.
+  const allPaymentMethods = config.data?.paymentMethods ?? [];
+  const paymentMethods = allPaymentMethods.filter((method) => cardPaymentsSupported || !isCardMethod(method));
+  const paymentId = pickedPaymentId ?? paymentMethods[0]?.id ?? null;
+  const paysByCard = isCardMethod(paymentMethods.find((method) => method.id === paymentId));
 
   // Same pricing code the backend uses at checkout, so totals here are final.
   const quoteParams = { couponCode: coupon, shippingMethodId: shippingId ?? undefined };
@@ -69,13 +76,13 @@ export default function CheckoutScreen() {
         couponCode: coupon,
         note: note.trim() || undefined,
       }),
-    onSuccess: (order) => {
+    onSuccess: async ({ payment, ...order }) => {
       pendingCoupon.clear();
       queryClient.invalidateQueries({ queryKey: ["cart"] });
       queryClient.invalidateQueries({ queryKey: ["orders"] });
       queryClient.invalidateQueries({ queryKey: queryKeys.unreadCount });
-      router.dismissAll();
-      router.push({ pathname: "/orders/[id]", params: { id: order.id, placed: "1" } });
+      // The button keeps spinning while the card sheet is up: the order exists, payment is the last step.
+      await payAndOpenOrder({ order, payment, storeName: config.data?.storeName ?? "" });
     },
   });
 
@@ -149,12 +156,13 @@ export default function CheckoutScreen() {
 
         {/* Payment */}
         <Group title={t("checkout.payment")}>
-          {config.data.paymentMethods.map((method, index) => (
+          {paymentMethods.map((method, index) => (
             <Option key={method.id} first={index === 0} selected={paymentId === method.id} onPress={() => setPaymentId(method.id)} title={method.name} subtitle={method.description ?? undefined} />
           ))}
         </Group>
         <Text variant="footnote" tone="subtle" style={{ marginTop: -spacing.md }}>
-          {t("checkout.paymentNote")}
+          {paysByCard ? t("payment.cardNote") : t("checkout.paymentNote")}
+          {paymentMethods.length < allPaymentMethods.length ? ` ${t("payment.cardOnlyInApp")}` : ""}
         </Text>
 
         {/* Coupon */}
@@ -227,46 +235,3 @@ export default function CheckoutScreen() {
   );
 }
 
-function Group({ title, children, action }: { title: string; children: ReactNode; action?: { label: string; onPress: () => void } }) {
-  const { colors } = useTheme();
-  return (
-    <View style={{ gap: spacing.sm }}>
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" }}>
-        <Text variant="overline" tone="muted">
-          {title}
-        </Text>
-        {action ? (
-          <Pressable accessibilityRole="button" hitSlop={8} onPress={action.onPress}>
-            <Text variant="footnote" tone="accent" style={{ fontWeight: "600" }}>
-              {action.label}
-            </Text>
-          </Pressable>
-        ) : null}
-      </View>
-      <View style={{ backgroundColor: colors.surface, borderRadius: radius.lg, borderCurve: "continuous", overflow: "hidden" }}>{children}</View>
-    </View>
-  );
-}
-
-function Option({ title, subtitle, value, selected, onPress, first }: { title: string; subtitle?: string; value?: string; selected: boolean; onPress: () => void; first?: boolean }) {
-  const { colors } = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="radio"
-      accessibilityState={{ checked: selected }}
-      onPress={onPress}
-      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.lg, borderTopWidth: first ? 0 : 0.5, borderTopColor: colors.border, backgroundColor: pressed ? colors.overlay : "transparent" })}
-    >
-      <Ionicons name={selected ? "radio-button-on" : "radio-button-off"} size={22} color={selected ? colors.text : colors.textSubtle} />
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text variant="callout">{title}</Text>
-        {subtitle ? (
-          <Text variant="footnote" tone="muted">
-            {subtitle}
-          </Text>
-        ) : null}
-      </View>
-      {value ? <Text variant="callout">{value}</Text> : null}
-    </Pressable>
-  );
-}

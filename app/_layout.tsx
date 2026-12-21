@@ -142,6 +142,7 @@ function Navigation() {
           <Stack.Screen name="product/[id]/reviews" options={{ title: t("nav.reviews") }} />
           <Stack.Screen name="product/[id]/write-review" options={{ title: t("nav.writeReview"), presentation: "modal" }} />
           <Stack.Screen name="checkout" options={{ title: t("nav.checkout") }} />
+          <Stack.Screen name="guest-checkout" options={{ title: t("guest.title") }} />
           <Stack.Screen name="orders" options={{ title: t("nav.myOrders") }} />
           <Stack.Screen name="orders/[id]" options={{ title: t("nav.order") }} />
           <Stack.Screen name="addresses" options={{ title: t("nav.addresses") }} />
@@ -153,6 +154,10 @@ function Navigation() {
           <Stack.Screen name="account/reviews" options={{ title: t("nav.myReviews") }} />
           <Stack.Screen name="auth/sign-in" options={{ title: "", presentation: "modal" }} />
           <Stack.Screen name="auth/sign-up" options={{ title: "", presentation: "modal" }} />
+          <Stack.Screen name="auth/forgot-password" options={{ title: "" }} />
+          {/* Also opened from email links: agmarket://reset-password?token=… and agmarket://verify-email?token=… */}
+          <Stack.Screen name="reset-password" options={{ title: "" }} />
+          <Stack.Screen name="verify-email" options={{ title: "" }} />
           <Stack.Screen name="staff/sign-in" options={{ title: "", presentation: "modal" }} />
         </Stack.Protected>
         {/* Staff mode: only while signed in. Signing in drops the shop from history, so there's nothing to go back to. */}
@@ -163,6 +168,7 @@ function Navigation() {
         </Stack.Protected>
         <Stack.Screen name="settings/language" options={settingsSheet} />
         <Stack.Screen name="settings/appearance" options={settingsSheet} />
+        <Stack.Screen name="stripe-redirect" options={{ headerShown: false, animation: "none" }} />
         <Stack.Screen name="+not-found" options={{ title: t("nav.notFound") }} />
       </Stack>
       <StatusBar style="auto" />

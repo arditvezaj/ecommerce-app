@@ -18,6 +18,8 @@ export interface Customer {
   phone: string | null;
   avatarUrl: string | null;
   status: string;
+  /** False until the customer confirms their email. Undefined on servers without verification: treat as verified. */
+  emailVerified?: boolean;
   createdAt: string;
 }
 
@@ -25,6 +27,9 @@ export interface AuthResponse {
   customer: Customer;
   tokens: Tokens;
 }
+
+/** Reset with the 6-digit code from the email (plus the email), or with the token from its link. */
+export type ResetPasswordInput = ({ email: string; code: string } | { token: string }) & { newPassword: string };
 
 export interface ShippingMethod {
   id: string;
@@ -42,6 +47,8 @@ export interface PaymentMethod {
   code: string;
   provider: string | null;
   description: string | null;
+  /** Paid in the app (Stripe Payment Sheet). The server lists online methods only while Stripe is configured. */
+  online?: boolean;
 }
 
 export interface StoreConfig {
@@ -52,6 +59,8 @@ export interface StoreConfig {
   supportEmail: string | null;
   shippingMethods: ShippingMethod[];
   paymentMethods: PaymentMethod[];
+  /** Null when card payment is off on the server. */
+  stripePublishableKey?: string | null;
 }
 
 /** Home-screen banner: deal, seasonal sale, giveaway… */
@@ -294,6 +303,13 @@ export interface Order {
   customerNote: string | null;
   shippingMethod: { id: string; name: string } | null;
   paymentMethod: { id: string; name: string } | null;
+  /** "stripe" for orders paid by card in the app, null for offline methods (cash on delivery…). */
+  paymentProvider?: string | null;
+  /** The server's verdict on showing "Pay now": an open, unpaid card order. */
+  canPay?: boolean;
+  /** An unpaid card order is cancelled automatically at this time. Null when there is nothing to pay. */
+  paymentDueAt?: string | null;
+  paidAt?: string | null;
   timeline: { id: string; status: string; label: string; description: string; happenedAt: string }[];
   canCancel: boolean;
   /** Issued at checkout. Null for orders created outside the app (or if issuing failed); hide the invoice then. */
@@ -320,6 +336,40 @@ export interface CheckoutInput {
   paymentMethodId: string;
   couponCode?: string;
   note?: string;
+}
+
+/** What the Stripe Payment Sheet needs to collect a card payment for an order. */
+export interface PaymentSession {
+  provider: "stripe";
+  paymentIntentId: string;
+  clientSecret: string;
+  publishableKey: string;
+  customerId?: string;
+  ephemeralKey?: string;
+}
+
+/** Checkout (signed in or guest) returns the order, plus a payment session when the method is paid online. */
+export type CheckoutResult = Order & { payment?: PaymentSession | null };
+
+export interface GuestCheckoutInput {
+  email: string;
+  name: string;
+  phone?: string;
+  items: CartItemInput[];
+  shippingAddress: Omit<AddressInput, "label" | "isDefault">;
+  shippingMethodId: string;
+  paymentMethodId: string;
+  couponCode?: string;
+  note?: string;
+}
+
+/** A guest order, plus the secret that lets this device (and only it) see the order again. */
+export type GuestCheckoutResult = CheckoutResult & { accessToken: string };
+
+export interface CartQuoteInput {
+  items: CartItemInput[];
+  couponCode?: string;
+  shippingMethodId?: string;
 }
 
 export interface WishlistItem {

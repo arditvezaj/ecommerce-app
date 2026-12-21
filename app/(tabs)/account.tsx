@@ -6,12 +6,14 @@ import { PreferencesSection } from "@/components/settings/PreferencesSection";
 import { CountBadge, Row, Section } from "@/components/ui/Bits";
 import { Button } from "@/components/ui/Button";
 import { RemoteImage } from "@/components/ui/RemoteImage";
+import { InlineNotice } from "@/components/ui/States";
 import { Text } from "@/components/ui/Text";
 import { radius, screenPadding, spacing } from "@/constants/theme";
 import { useRefreshControl } from "@/hooks/useRefreshControl";
-import { useFormatDate, useStoreConfig } from "@/hooks/useStore";
+import { useFormatDate, useMoney, useStoreConfig } from "@/hooks/useStore";
 import { useTheme } from "@/hooks/useTheme";
 import { api, queryKeys } from "@/lib/api/store";
+import { useGuestOrders } from "@/lib/guestOrders";
 import { useT } from "@/lib/i18n";
 import { useAuth } from "@/providers/AuthProvider";
 
@@ -21,6 +23,8 @@ export default function AccountScreen() {
   const config = useStoreConfig();
   const t = useT();
   const formatDate = useFormatDate();
+  const money = useMoney();
+  const guestOrderList = useGuestOrders();
   const signedIn = status === "signedIn";
   const unread = useQuery({ queryKey: queryKeys.unreadCount, queryFn: api.notifications.unreadCount, enabled: signedIn });
   const supportEmail = config.data?.supportEmail;
@@ -77,6 +81,32 @@ export default function AccountScreen() {
           </View>
         </View>
       )}
+
+      {/* Only when the server says so: older servers don't send emailVerified. */}
+      {signedIn && customer?.emailVerified === false ? (
+        <InlineNotice
+          tone="warning"
+          message={`${t("password.verifyBannerTitle")}. ${t("password.verifyBannerMessage", { email: customer.email })}`}
+          actionLabel={t("password.verifyAction")}
+          onPress={() => router.push("/verify-email")}
+        />
+      ) : null}
+
+      {!signedIn && guestOrderList.length > 0 ? (
+        <Section title={t("guest.ordersTitle")} footer={t("guest.ordersFooter")}>
+          {guestOrderList.map((order, index) => (
+            <Row
+              key={order.id}
+              first={index === 0}
+              icon="receipt-outline"
+              title={order.orderNumber}
+              subtitle={`${formatDate(order.createdAt)} · ${order.email}`}
+              value={money(order.total)}
+              onPress={() => router.push({ pathname: "/orders/[id]", params: { id: order.id, guest: "1" } })}
+            />
+          ))}
+        </Section>
+      ) : null}
 
       {signedIn ? (
         <>

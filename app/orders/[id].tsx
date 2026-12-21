@@ -2,24 +2,29 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
+import { useState } from "react";
 import { ActivityIndicator, Alert, Pressable, ScrollView, View } from "react-native";
 
 import { Row, Section, StatusBadge, SummaryLine } from "@/components/ui/Bits";
 import { Button } from "@/components/ui/Button";
 import { RemoteImage } from "@/components/ui/RemoteImage";
 import { OrderDetailSkeleton } from "@/components/ui/Skeleton";
-import { ErrorState, InlineNotice } from "@/components/ui/States";
+import { EmptyState, ErrorState, InlineNotice } from "@/components/ui/States";
 import { Text } from "@/components/ui/Text";
 import { radius, screenPadding, spacing } from "@/constants/theme";
 import { useBottomPadding } from "@/hooks/useBottomPadding";
 import { useRefreshControl } from "@/hooks/useRefreshControl";
-import { useFormatDate, useMoney } from "@/hooks/useStore";
+import { useFormatDate, useMoney, useStoreConfig } from "@/hooks/useStore";
 import { useTheme } from "@/hooks/useTheme";
 import { errorMessage } from "@/lib/api/client";
 import { api, queryKeys } from "@/lib/api/store";
+import type { Order } from "@/lib/api/types";
 import { resolveServerUrl } from "@/lib/config";
 import { formatAddress } from "@/lib/format";
+import { useGuestOrders } from "@/lib/guestOrders";
+import { cardPaymentsSupported, collectPayment, type PaymentOutcome } from "@/lib/payments";
 import { useT, type TranslationKey } from "@/lib/i18n";
+import { useAuth } from "@/providers/AuthProvider";
 
 const STEPS = ["pending", "processing", "shipped", "delivered"] as const;
 
@@ -43,19 +48,57 @@ export default function OrderScreen() {
   const t = useT();
   const formatDate = useFormatDate();
   const bottomPadding = useBottomPadding();
-  const { id, placed } = useLocalSearchParams<{ id: string; placed?: string }>();
+  const params = useLocalSearchParams<{ id: string; placed?: string; guest?: string; payment?: PaymentOutcome["status"] }>();
+  const { id, placed } = params;
   const { colors } = useTheme();
   const money = useMoney();
+  const config = useStoreConfig();
   const queryClient = useQueryClient();
-  const order = useQuery({ queryKey: queryKeys.order(id), queryFn: () => api.orders.get(id) });
+
+  // A guest order is opened with the access token kept on this device; everything else uses the session.
+  // Once the guest signs in (or signs up) with that email, the server moves the order into their account.
+  const { status } = useAuth();
+  const guestRef = useGuestOrders().find((ref) => ref.id === id);
+  const isGuest = params.guest === "1" && status !== "signedIn";
+  const token = guestRef?.accessToken ?? "";
+  const source = isGuest
+    ? {
+        key: queryKeys.guestOrder(id),
+        get: () => api.guestOrders.get(id, token),
+        cancel: () => api.guestOrders.cancel(id, token),
+        invoiceLink: () => api.guestOrders.invoiceLink(id, token),
+        payment: () => api.guestOrders.payment(id, token),
+      }
+    : {
+        key: queryKeys.order(id),
+        get: () => api.orders.get(id),
+        cancel: () => api.orders.cancel(id),
+        invoiceLink: () => api.orders.invoiceLink(id),
+        payment: () => api.orders.payment(id),
+      };
+
+  // How the last card payment on this screen went (or the one right after checkout).
+  const [paymentResult, setPaymentResult] = useState<PaymentOutcome["status"] | undefined>(params.payment);
+
+  const order = useQuery({
+    queryKey: source.key,
+    queryFn: source.get,
+    enabled: !isGuest || Boolean(token),
+    // Stripe confirms the card at once, but the order turns "paid" only when the server gets
+    // Stripe's webhook: poll briefly until it does.
+    refetchInterval: (query) =>
+      paymentResult === "paid" && query.state.data?.paymentStatus !== "paid" && query.state.dataUpdateCount < 15 ? 2000 : false,
+  });
   const refreshControl = useRefreshControl(() => order.refetch());
 
+  const updated = (next: Order) => {
+    queryClient.setQueryData(source.key, next);
+    if (!isGuest) queryClient.invalidateQueries({ queryKey: ["orders"] });
+  };
+
   const cancel = useMutation({
-    mutationFn: () => api.orders.cancel(id),
-    onSuccess: (updated) => {
-      queryClient.setQueryData(queryKeys.order(id), updated);
-      queryClient.invalidateQueries({ queryKey: ["orders"] });
-    },
+    mutationFn: source.cancel,
+    onSuccess: updated,
     onError: (error) => Alert.alert(t("orders.cancelFailed"), errorMessage(error)),
   });
 
@@ -63,13 +106,26 @@ export default function OrderScreen() {
   // link each time. The server builds it from its PUBLIC_BASE_URL, which may be `localhost`
   // in development: resolveServerUrl points it at the API host this device actually reaches.
   const invoice = useMutation({
-    mutationFn: () => api.orders.invoiceLink(id),
+    mutationFn: source.invoiceLink,
     onSuccess: async ({ url }) => {
       await WebBrowser.openBrowserAsync(resolveServerUrl(url) ?? url);
     },
     onError: (error) => Alert.alert(t("orders.invoiceFailed"), errorMessage(error)),
   });
 
+  const pay = useMutation({
+    mutationFn: async () => collectPayment((await source.payment()).payment, config.data?.storeName ?? ""),
+    onSuccess: (outcome) => {
+      setPaymentResult(outcome.status);
+      if (outcome.status === "failed") Alert.alert(t("payment.failedTitle"), outcome.message ?? t("payment.failedMessage"));
+      void order.refetch();
+    },
+    onError: (error) => Alert.alert(t("payment.failedTitle"), errorMessage(error)),
+  });
+
+  if (isGuest && !guestRef) {
+    return <EmptyState icon="receipt-outline" title={t("nav.order")} message={t("guest.orderNotFound")} />;
+  }
   if (order.data === undefined) {
     return order.error ? <ErrorState error={order.error} onRetry={() => order.refetch()} /> : <OrderDetailSkeleton />;
   }
@@ -77,10 +133,33 @@ export default function OrderScreen() {
   const closed = data.status === "cancelled" || data.status === "refunded";
   const stepIndex = STEPS.indexOf(data.status as (typeof STEPS)[number]);
   const paymentKey = PAYMENT_LABELS[data.paymentStatus];
+  // The server decides (open, unpaid card order before its deadline); older servers don't send canPay.
+  const unpaid = data.paymentStatus === "pending" || data.paymentStatus === "failed";
+  const canPay = cardPaymentsSupported && (data.canPay ?? (!closed && unpaid && data.paymentProvider === "stripe"));
+  const paymentNotice: { tone: "accent" | "warning" | "danger"; message: string } | null =
+    paymentResult === "paid"
+      ? { tone: "accent", message: t("payment.paidMessage") }
+      : paymentResult === "failed" && canPay
+        ? { tone: "danger", message: t("payment.failedMessage") }
+        : paymentResult === "cancelled" && canPay
+          ? { tone: "warning", message: t("payment.cancelledMessage") }
+          : canPay
+            ? {
+                tone: "warning",
+                message: [
+                  data.paymentStatus === "failed" ? t("payment.failedMessage") : t("payment.unpaidMessage"),
+                  data.paymentDueAt ? t("payment.dueBy", { time: formatDate(data.paymentDueAt, true) }) : null,
+                ]
+                  .filter(Boolean)
+                  .join(" "),
+              }
+            : null;
 
   // Timeline labels come from the server in English, keyed by status; translate the ones we know.
   const timelineLabel = (event: { status: string; label: string }) => {
     if (event.status === "pending") return t("orders.timelinePlaced");
+    if (event.status === "paid") return t("payment.paidTitle");
+    if (event.status === "payment_failed") return t("payment.failedTitle");
     const key = STATUS_LABELS[event.status];
     return key ? t(key) : event.label;
   };
@@ -106,6 +185,19 @@ export default function OrderScreen() {
             {t("orders.placedMessage", { number: data.orderNumber })}
           </Text>
           <Button title={t("orders.continueShopping")} variant="outline" size="sm" onPress={() => router.navigate("/")} style={{ marginTop: spacing.xs }} />
+        </View>
+      ) : null}
+
+      {paymentNotice ? <InlineNotice tone={paymentNotice.tone} message={paymentNotice.message} /> : null}
+      {canPay ? <Button title={t("payment.payNow", { amount: money(data.total) })} size="lg" fullWidth icon="card-outline" loading={pay.isPending} onPress={() => pay.mutate()} /> : null}
+
+      {isGuest && guestRef ? (
+        <View style={{ gap: spacing.sm, padding: spacing.lg, borderRadius: radius.lg, backgroundColor: colors.surface }}>
+          <Text variant="headline">{t("guest.createAccountTitle")}</Text>
+          <Text variant="subhead" tone="muted">
+            {t("guest.createAccountMessage", { email: guestRef.email })}
+          </Text>
+          <Button title={t("guest.createAccount")} variant="outline" size="sm" onPress={() => router.push({ pathname: "/auth/sign-up", params: { email: guestRef.email } })} style={{ alignSelf: "flex-start", marginTop: spacing.xs }} />
         </View>
       ) : null}
 

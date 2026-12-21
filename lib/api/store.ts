@@ -7,20 +7,26 @@ import type {
   Brand,
   Cart,
   CartItemInput,
+  CartQuoteInput,
   Category,
   CheckoutInput,
+  CheckoutResult,
   CouponValidation,
   Customer,
+  GuestCheckoutInput,
+  GuestCheckoutResult,
   InvoiceLink,
   MyReview,
   NotificationsPage,
   Order,
   OrderStatus,
   Paginated,
+  PaymentSession,
   Product,
   ProductDetail,
   ProductQuery,
   Promotion,
+  ResetPasswordInput,
   ReviewsPage,
   StoreConfig,
   WishlistItem,
@@ -43,6 +49,18 @@ export const api = {
       request<AuthResponse>("/store/auth/change-password", { method: "POST", body }),
     deleteAccount: (password: string) =>
       request<{ success: boolean }>("/store/auth/me", { method: "DELETE", body: { password } }),
+    /** Always succeeds (the server never says whether the email exists); emails a code and a link if it does. */
+    forgotPassword: (email: string) =>
+      request<{ success: boolean }>("/store/auth/forgot-password", { method: "POST", body: { email }, auth: false }),
+    /** Sets the new password and signs in: other sessions are revoked. */
+    resetPassword: (body: ResetPasswordInput) =>
+      request<AuthResponse>("/store/auth/reset-password", { method: "POST", body, auth: false }),
+    /** A typed code needs the session; the token from the email link works on its own. */
+    verifyEmail: (body: { code: string } | { token: string }) =>
+      request<{ customer: Customer }>("/store/auth/verify-email", { method: "POST", body, auth: "code" in body }),
+    /** `emailVerified: true` means it was already verified and nothing was sent. 429 within a minute of the last email. */
+    resendVerification: () =>
+      request<{ success: boolean; emailVerified: boolean }>("/store/auth/resend-verification", { method: "POST" }),
   },
 
   catalog: {
@@ -72,11 +90,15 @@ export const api = {
         method: "POST",
         body: { items },
       }),
+    /** Totals for a cart kept on the device (guests), priced by the same code as the server cart. */
+    quote: (body: CartQuoteInput) => request<Cart>("/store/cart/quote", { method: "POST", body, auth: false }),
     validateCoupon: (code: string) =>
       request<CouponValidation>("/store/coupons/validate", { method: "POST", body: { code } }),
   },
 
-  checkout: (body: CheckoutInput) => request<Order>("/store/checkout", { method: "POST", body }),
+  checkout: (body: CheckoutInput) => request<CheckoutResult>("/store/checkout", { method: "POST", body }),
+  guestCheckout: (body: GuestCheckoutInput) =>
+    request<GuestCheckoutResult>("/store/checkout/guest", { method: "POST", body, auth: false }),
 
   orders: {
     list: (query: { page?: number; pageSize?: number; status?: OrderStatus }) =>
@@ -86,6 +108,19 @@ export const api = {
       request<Order>(`/store/orders/${id}/cancel`, { method: "POST", body: { reason } }),
     /** Fresh signed link to the invoice PDF; request a new one each time, it expires after 5 minutes. */
     invoiceLink: (id: string) => request<InvoiceLink>(`/store/orders/${id}/invoice/link`, { method: "POST" }),
+    /** A fresh payment session to pay (or retry paying) an unpaid card order. */
+    payment: (id: string) => request<{ payment: PaymentSession }>(`/store/orders/${id}/payment`, { method: "POST" }),
+  },
+
+  /** A guest's orders, reachable only with the access token guest checkout returned. */
+  guestOrders: {
+    get: (id: string, token: string) => request<Order>(`/store/guest-orders/${id}`, { query: { token }, auth: false }),
+    cancel: (id: string, token: string) =>
+      request<Order>(`/store/guest-orders/${id}/cancel`, { method: "POST", query: { token }, auth: false }),
+    invoiceLink: (id: string, token: string) =>
+      request<InvoiceLink>(`/store/guest-orders/${id}/invoice/link`, { method: "POST", query: { token }, auth: false }),
+    payment: (id: string, token: string) =>
+      request<{ payment: PaymentSession }>(`/store/guest-orders/${id}/payment`, { method: "POST", query: { token }, auth: false }),
   },
 
   addresses: {
@@ -138,6 +173,8 @@ export const queryKeys = {
   cart: (query: { couponCode?: string; shippingMethodId?: string } = {}) => ["cart", query] as const,
   orders: (status?: OrderStatus) => ["orders", status ?? "all"] as const,
   order: (id: string) => ["order", id] as const,
+  guestOrder: (id: string) => ["guestOrder", id] as const,
+  guestQuote: (body: CartQuoteInput) => ["guestQuote", body] as const,
   addresses: ["addresses"] as const,
   wishlist: ["wishlist"] as const,
   myReviews: ["myReviews"] as const,

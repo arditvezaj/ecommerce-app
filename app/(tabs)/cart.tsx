@@ -143,6 +143,18 @@ export default function CartScreen() {
               onPress={checkout}
               style={{ marginTop: spacing.xs }}
             />
+            {status !== "signedIn" ? (
+              <Button
+                title={t("guest.continueAsGuest")}
+                variant="ghost"
+                fullWidth
+                disabled={summary.itemCount === 0}
+                onPress={() => {
+                  Keyboard.dismiss();
+                  router.push("/guest-checkout");
+                }}
+              />
+            ) : null}
           </SafeAreaView>
         </View>
       ) : null}

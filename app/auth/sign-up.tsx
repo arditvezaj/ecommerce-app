@@ -1,4 +1,4 @@
-import { router, Stack } from "expo-router";
+import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
 
@@ -21,7 +21,9 @@ export default function SignUpScreen() {
   const bottomPadding = useBottomPadding();
   const { signUp } = useAuth();
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  // Prefilled when a guest creates an account from their order.
+  const params = useLocalSearchParams<{ email?: string }>();
+  const [email, setEmail] = useState(params.email ?? "");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [touched, setTouched] = useState(false);

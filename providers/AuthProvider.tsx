@@ -4,6 +4,7 @@ import { session } from "@/lib/api/client";
 import { api, queryKeys } from "@/lib/api/store";
 import type { AuthResponse, Customer } from "@/lib/api/types";
 import { guestCart } from "@/lib/guestCart";
+import { guestOrders } from "@/lib/guestOrders";
 import { useI18n } from "@/lib/i18n";
 import { refreshPushLanguage, registerForPush, unregisterPush } from "@/lib/push";
 
@@ -19,6 +20,8 @@ interface AuthContextValue {
   setCustomer: (customer: Customer) => void;
   /** Store new tokens after change-password (other sessions are revoked). */
   applyAuthResponse: (response: AuthResponse) => Promise<void>;
+  /** Sign in with tokens the server already issued (e.g. after resetting a forgotten password). */
+  signInWith: (response: AuthResponse) => Promise<void>;
   /** Clear local session state after the account is deleted. */
   forgetSession: () => Promise<void>;
 }
@@ -54,7 +57,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     session.onExpired(() => void reset());
     (async () => {
-      await guestCart.load();
+      await Promise.all([guestCart.load(), guestOrders.load()]);
       const tokens = await session.load();
       if (!tokens) return setStatus("signedOut");
       try {
@@ -73,6 +76,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await session.set(tokens);
     setCustomer(next);
     setStatus("signedIn");
+    // A verified account gets this email's guest orders attached by the server; they now show in Orders.
+    // An unverified one doesn't (yet), so keep them on the device until the email is confirmed.
+    if (next.emailVerified !== false) guestOrders.forgetEmail(next.email);
     const items = guestCart.toMergeItems();
     if (items.length) {
       try {
@@ -91,6 +97,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     customer,
     signIn: async (email, password) => completeSignIn(await api.auth.login({ email, password })),
     signUp: async (input) => completeSignIn(await api.auth.register(input)),
+    signInWith: completeSignIn,
     signOut: async () => {
       const refreshToken = session.get()?.refreshToken;
       await unregisterPush();
