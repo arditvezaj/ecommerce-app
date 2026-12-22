@@ -3,6 +3,7 @@ import { useState } from "react";
 import { ScrollView, View } from "react-native";
 
 import { LanguageButton } from "@/components/settings/Sheet";
+import { SocialButtons } from "@/components/SocialButtons";
 import { Button } from "@/components/ui/Button";
 import { InlineNotice } from "@/components/ui/States";
 import { Text } from "@/components/ui/Text";
@@ -17,7 +18,7 @@ import { useAuth } from "@/providers/AuthProvider";
 export default function SignInScreen() {
   const t = useT();
   const bottomPadding = useBottomPadding();
-  const { signIn } = useAuth();
+  const { signIn, signInWithProvider } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -81,6 +82,16 @@ export default function SignInScreen() {
         {error ? <InlineNotice message={error} /> : null}
 
         <Button title={t("common.signIn")} size="lg" fullWidth loading={busy} disabled={!email.trim() || !password} onPress={submit} />
+
+        {/* A first sign-in here creates the account; the terms are asked for right after. */}
+        <SocialButtons
+          divider
+          disabled={busy}
+          onResult={async (result) => {
+            await signInWithProvider(result);
+            router.back();
+          }}
+        />
 
         <View style={{ alignItems: "center", gap: spacing.xs }}>
           <Text variant="subhead" tone="muted">
