@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
-import { Alert } from "react-native";
+import { showAlert } from "@/lib/alert";
 import { errorMessage } from "@/lib/api/client";
 import { api, queryKeys } from "@/lib/api/store";
 import { translate } from "@/lib/i18n";
@@ -25,7 +25,7 @@ function useWishlistMutation() {
     },
     onError: (error, _vars, context) => {
       queryClient.setQueryData(queryKeys.wishlist, context?.previous);
-      Alert.alert(translate("nav.wishlist"), errorMessage(error));
+      showAlert(translate("nav.wishlist"), errorMessage(error));
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.wishlist }),
   });

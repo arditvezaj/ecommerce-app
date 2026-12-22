@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
-import { Alert, FlatList, Keyboard, Pressable, ScrollView, View } from "react-native";
+import { FlatList, Keyboard, Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { QuantityStepper, SummaryLine } from "@/components/ui/Bits";
@@ -14,6 +14,7 @@ import { radius, screenPadding, shadows, spacing } from "@/constants/theme";
 import { useRefreshControl } from "@/hooks/useRefreshControl";
 import { useMoney, useStoreConfig } from "@/hooks/useStore";
 import { useTheme } from "@/hooks/useTheme";
+import { showAlert } from "@/lib/alert";
 import { errorMessage } from "@/lib/api/client";
 import type { CartLine } from "@/lib/api/types";
 import { useT } from "@/lib/i18n";
@@ -33,7 +34,7 @@ export default function CartScreen() {
     try {
       await action();
     } catch (error) {
-      Alert.alert(t("nav.cart"), errorMessage(error));
+      showAlert(t("nav.cart"), errorMessage(error));
     }
   };
 

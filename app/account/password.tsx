@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Alert, ScrollView } from "react-native";
+import { ScrollView } from "react-native";
 
 import { Button } from "@/components/ui/Button";
 import { InlineNotice } from "@/components/ui/States";
@@ -10,6 +10,7 @@ import { TextField } from "@/components/ui/TextField";
 import { KeyboardAvoider, keyboardScrollProps } from "@/components/ui/KeyboardAvoider";
 import { screenPadding, spacing } from "@/constants/theme";
 import { useBottomPadding } from "@/hooks/useBottomPadding";
+import { showAlert } from "@/lib/alert";
 import { errorMessage } from "@/lib/api/client";
 import { api } from "@/lib/api/store";
 import { useT } from "@/lib/i18n";
@@ -29,7 +30,7 @@ export default function ChangePasswordScreen() {
     onSuccess: async (response) => {
       // Other sessions are revoked; this device continues with the fresh tokens.
       await applyAuthResponse(response);
-      Alert.alert(t("account.passwordChanged"), t("account.passwordChangedMessage"), [{ text: t("common.ok"), onPress: () => router.back() }]);
+      showAlert(t("account.passwordChanged"), t("account.passwordChangedMessage"), [{ text: t("common.ok"), onPress: () => router.back() }]);
     },
   });
 

@@ -3,7 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, View } from "react-native";
+import { ActivityIndicator, Platform, Pressable, ScrollView, View } from "react-native";
 
 import { AvatarCropper, type CroppedImage } from "@/components/AvatarCropper";
 import { Button } from "@/components/ui/Button";
@@ -15,6 +15,7 @@ import { KeyboardAvoider, keyboardScrollProps } from "@/components/ui/KeyboardAv
 import { radius, screenPadding, spacing } from "@/constants/theme";
 import { useBottomPadding } from "@/hooks/useBottomPadding";
 import { useTheme } from "@/hooks/useTheme";
+import { showAlert } from "@/lib/alert";
 import { errorMessage } from "@/lib/api/client";
 import { api } from "@/lib/api/store";
 import { useT } from "@/lib/i18n";
@@ -56,7 +57,7 @@ export default function EditProfileScreen() {
     onSuccess: setCustomer,
     onError: (error) => {
       setPreview(null);
-      Alert.alert(t("account.photoUpdateFailed"), errorMessage(error));
+      showAlert(t("account.photoUpdateFailed"), errorMessage(error));
     },
   });
 

@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { Alert, ScrollView, View } from "react-native";
+import { ScrollView, View } from "react-native";
 
 import { PreferencesSection } from "@/components/settings/PreferencesSection";
 import { Row, Section } from "@/components/ui/Bits";
@@ -7,6 +7,7 @@ import { RemoteImage } from "@/components/ui/RemoteImage";
 import { Text } from "@/components/ui/Text";
 import { radius, screenPadding, spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/useTheme";
+import { showAlert } from "@/lib/alert";
 import { useT } from "@/lib/i18n";
 import { useStaff } from "@/providers/StaffProvider";
 
@@ -17,7 +18,7 @@ export default function StaffProfileScreen() {
   if (!user) return null;
 
   const confirmSignOut = () =>
-    Alert.alert(t("staff.signOutTitle"), t("staff.signOutMessage"), [
+    showAlert(t("staff.signOutTitle"), t("staff.signOutMessage"), [
       { text: t("common.cancel"), style: "cancel" },
       {
         text: t("common.signOut"),

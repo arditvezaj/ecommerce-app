@@ -1,6 +1,6 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { Alert, ScrollView, View } from "react-native";
+import { ScrollView, View } from "react-native";
 
 import { Button } from "@/components/ui/Button";
 import { KeyboardAvoider, keyboardScrollProps } from "@/components/ui/KeyboardAvoider";
@@ -9,6 +9,7 @@ import { Text } from "@/components/ui/Text";
 import { TextField } from "@/components/ui/TextField";
 import { screenPadding, spacing } from "@/constants/theme";
 import { useBottomPadding } from "@/hooks/useBottomPadding";
+import { showAlert } from "@/lib/alert";
 import { errorMessage } from "@/lib/api/client";
 import { api } from "@/lib/api/store";
 import { useT } from "@/lib/i18n";
@@ -54,7 +55,7 @@ export default function ResetPasswordScreen() {
       await signInWith(response);
       router.dismissAll();
       router.navigate("/account");
-      Alert.alert(t("password.resetDoneTitle"), t("password.resetDoneMessage"));
+      showAlert(t("password.resetDoneTitle"), t("password.resetDoneMessage"));
     } catch (e) {
       setError(errorMessage(e));
     } finally {

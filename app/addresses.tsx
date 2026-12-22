@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, Stack } from "expo-router";
-import { Alert, FlatList, View } from "react-native";
+import { FlatList, View } from "react-native";
 
 import { Button, IconButton } from "@/components/ui/Button";
 import { ListSkeleton } from "@/components/ui/Skeleton";
@@ -10,6 +10,7 @@ import { radius, screenPadding, spacing } from "@/constants/theme";
 import { useBottomPadding } from "@/hooks/useBottomPadding";
 import { useRefreshControl } from "@/hooks/useRefreshControl";
 import { useTheme } from "@/hooks/useTheme";
+import { showAlert } from "@/lib/alert";
 import { errorMessage } from "@/lib/api/client";
 import { api, queryKeys } from "@/lib/api/store";
 import type { Address } from "@/lib/api/types";
@@ -25,18 +26,18 @@ export default function AddressesScreen() {
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.addresses });
   const refreshControl = useRefreshControl(() => addresses.refetch());
 
-  const setDefault = useMutation({ mutationFn: api.addresses.setDefault, onSuccess: refresh, onError: (e) => Alert.alert(t("nav.addresses"), errorMessage(e)) });
-  const remove = useMutation({ mutationFn: api.addresses.remove, onSuccess: refresh, onError: (e) => Alert.alert(t("nav.addresses"), errorMessage(e)) });
+  const setDefault = useMutation({ mutationFn: api.addresses.setDefault, onSuccess: refresh, onError: (e) => showAlert(t("nav.addresses"), errorMessage(e)) });
+  const remove = useMutation({ mutationFn: api.addresses.remove, onSuccess: refresh, onError: (e) => showAlert(t("nav.addresses"), errorMessage(e)) });
 
   const openActions = (address: Address) =>
-    Alert.alert(address.label || address.name, formatAddress(address), [
+    showAlert(address.label || address.name, formatAddress(address), [
       { text: t("common.edit"), onPress: () => router.push({ pathname: "/addresses/edit", params: { id: address.id } }) },
       ...(address.isDefault ? [] : [{ text: t("addresses.setDefault"), onPress: () => setDefault.mutate(address.id) }]),
       {
         text: t("common.delete"),
         style: "destructive" as const,
         onPress: () =>
-          Alert.alert(t("addresses.deleteTitle"), undefined, [
+          showAlert(t("addresses.deleteTitle"), undefined, [
             { text: t("common.cancel"), style: "cancel" },
             { text: t("common.delete"), style: "destructive", onPress: () => remove.mutate(address.id) },
           ]),
