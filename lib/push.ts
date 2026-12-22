@@ -2,10 +2,12 @@ import Constants, { ExecutionEnvironment } from "expo-constants";
 import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
 import { AndroidImportance } from "expo-notifications";
+import type { Href } from "expo-router";
 import { Platform } from "react-native";
 import { staffApi } from "@/lib/api/staff";
 import { api } from "@/lib/api/store";
 import { translate } from "@/lib/i18n";
+import { customerHref, staffHref, type NotificationTarget } from "@/lib/notificationTarget";
 
 let registeredToken: string | null = null;
 let registeredStaffToken: string | null = null;
@@ -108,22 +110,14 @@ export async function unregisterStaffPush(): Promise<void> {
   }
 }
 
-type PushData = { module?: string; targetId?: string; scope?: string } | undefined;
-
-const pushData = (response: Notifications.NotificationResponse) => response.notification.request.content.data as PushData;
-
-/** Order id from a tapped customer push (`data: { module: 'orders', targetId }`). */
-export function orderIdFromNotification(response: Notifications.NotificationResponse): string | null {
-  const data = pushData(response);
-  if (data?.scope === "staff") return null;
-  return data?.module === "orders" && data.targetId ? data.targetId : null;
-}
-
-/** Where a tapped staff alert leads (`data: { scope: 'staff', module, targetId }`). */
-export function staffTargetFromNotification(response: Notifications.NotificationResponse): { kind: "order" | "product"; id: string } | null {
-  const data = pushData(response);
-  if (data?.scope !== "staff" || !data.targetId) return null;
-  if (data.module === "orders") return { kind: "order", id: data.targetId };
-  if (data.module === "inventory") return { kind: "product", id: data.targetId };
-  return null;
+/**
+ * Where a tapped push leads, and whether it is for staff mode (`data.scope: "staff"`)
+ * or the shop. The data also carries `module` and `targetId`, like the in-app list.
+ */
+export function pushTarget(response: Notifications.NotificationResponse): { staff: boolean; href: Href } | null {
+  const data = response.notification.request.content.data as (NotificationTarget & { scope?: string }) | undefined;
+  if (!data) return null;
+  const staff = data.scope === "staff";
+  const href = staff ? staffHref(data) : customerHref(data);
+  return href ? { staff, href } : null;
 }

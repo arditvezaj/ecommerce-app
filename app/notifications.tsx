@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { router, Stack } from "expo-router";
-import { ActivityIndicator, Alert, FlatList, Pressable, View } from "react-native";
+import { ActivityIndicator, FlatList, Pressable, View } from "react-native";
 
 import { Button } from "@/components/ui/Button";
 import { ListSkeleton } from "@/components/ui/Skeleton";
@@ -12,10 +12,12 @@ import { useBottomPadding } from "@/hooks/useBottomPadding";
 import { useRefreshControl } from "@/hooks/useRefreshControl";
 import { useFormatDate } from "@/hooks/useStore";
 import { useTheme } from "@/hooks/useTheme";
+import { showAlert } from "@/lib/alert";
 import { errorMessage } from "@/lib/api/client";
 import { api, queryKeys } from "@/lib/api/store";
 import type { AppNotification } from "@/lib/api/types";
 import { useT } from "@/lib/i18n";
+import { customerHref, notificationIcon } from "@/lib/notificationTarget";
 
 export default function NotificationsScreen() {
   const t = useT();
@@ -35,7 +37,7 @@ export default function NotificationsScreen() {
     queryClient.invalidateQueries({ queryKey: queryKeys.notifications });
     queryClient.invalidateQueries({ queryKey: queryKeys.unreadCount });
   };
-  const onError = (error: unknown) => Alert.alert(t("nav.notifications"), errorMessage(error));
+  const onError = (error: unknown) => showAlert(t("nav.notifications"), errorMessage(error));
   const markRead = useMutation({ mutationFn: api.notifications.markRead, onSuccess: refresh });
   const markAll = useMutation({ mutationFn: api.notifications.markAllRead, onSuccess: refresh, onError });
   const remove = useMutation({ mutationFn: api.notifications.remove, onSuccess: refresh, onError });
@@ -45,9 +47,8 @@ export default function NotificationsScreen() {
 
   const open = (notification: AppNotification) => {
     if (!notification.read) markRead.mutate(notification.id);
-    if (notification.module === "orders" && notification.targetId) {
-      router.push({ pathname: "/orders/[id]", params: { id: notification.targetId } });
-    }
+    const href = customerHref(notification);
+    if (href) router.push(href);
   };
 
   if (list.data === undefined) {
@@ -81,7 +82,7 @@ export default function NotificationsScreen() {
             accessibilityHint={item.read ? undefined : t("notifications.unread")}
             onPress={() => open(item)}
             onLongPress={() =>
-              Alert.alert(t("notifications.deleteTitle"), item.title, [
+              showAlert(t("notifications.deleteTitle"), item.title, [
                 { text: t("common.cancel"), style: "cancel" },
                 { text: t("common.delete"), style: "destructive", onPress: () => remove.mutate(item.id) },
               ])
@@ -89,7 +90,7 @@ export default function NotificationsScreen() {
             style={({ pressed }) => ({ flexDirection: "row", gap: spacing.md, padding: spacing.lg, borderRadius: radius.lg, backgroundColor: colors.surface, opacity: pressed ? 0.8 : 1 })}
           >
             <View style={{ width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: item.read ? colors.surfaceMuted : colors.accentSoft }}>
-              <Ionicons name={item.module === "orders" ? "cube-outline" : "notifications-outline"} size={20} color={item.read ? colors.textMuted : colors.accent} />
+              <Ionicons name={notificationIcon(item.module)} size={20} color={item.read ? colors.textMuted : colors.accent} />
             </View>
             <View style={{ flex: 1, gap: 2 }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>

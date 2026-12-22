@@ -14,14 +14,10 @@ import { useFormatDate } from "@/hooks/useStore";
 import { useTheme } from "@/hooks/useTheme";
 import { staffApi, staffKeys, type StaffNotification } from "@/lib/api/staff";
 import { useT } from "@/lib/i18n";
+import { notificationIcon, staffHref } from "@/lib/notificationTarget";
 import { useStaff } from "@/providers/StaffProvider";
 
-const ICONS: Record<string, "receipt-outline" | "cube-outline" | "notifications-outline"> = {
-  orders: "receipt-outline",
-  inventory: "cube-outline",
-};
-
-/** Staff alerts: new orders, low stock, refund requests (shared with the web panel). */
+/** Staff alerts: new orders, returns, low stock, refund requests, support messages (shared with the web panel). */
 export default function StaffAlertsScreen() {
   const t = useT();
   const { colors } = useTheme();
@@ -50,9 +46,8 @@ export default function StaffAlertsScreen() {
 
   const open = (alert: StaffNotification) => {
     if (!alert.read && canUpdate) void staffApi.notifications.markRead(alert.id).then(refreshCounts, () => undefined);
-    if (!alert.targetId) return;
-    if (alert.module === "orders") router.push({ pathname: "/staff/order/[id]", params: { id: alert.targetId } });
-    else if (alert.module === "inventory") router.push({ pathname: "/staff/product/[id]", params: { id: alert.targetId } });
+    const href = staffHref(alert);
+    if (href) router.push(href);
   };
 
   if (alerts.data === undefined) {
@@ -80,7 +75,7 @@ export default function StaffAlertsScreen() {
           })}
         >
           <View style={{ width: 36, height: 36, borderRadius: radius.full, alignItems: "center", justifyContent: "center", backgroundColor: item.read ? colors.surfaceMuted : colors.accentSoft }}>
-            <Ionicons name={ICONS[item.module] ?? "notifications-outline"} size={18} color={item.read ? colors.textMuted : colors.accent} />
+            <Ionicons name={notificationIcon(item.module)} size={18} color={item.read ? colors.textMuted : colors.accent} />
           </View>
           <View style={{ flex: 1, gap: 2 }}>
             <Text variant="callout" style={{ fontWeight: item.read ? "500" : "700" }}>
