@@ -31,13 +31,32 @@ EXPO_PUBLIC_API_URL=https://api.ag-market.com
 Restart `npx expo start` after changing it. For Expo web, add the web origin
 (for example `http://localhost:8081`) to the backend's `CORS_ORIGIN`.
 
+## Google and Apple sign-in
+
+The buttons show only when the backend's `/store/config` allows the method in
+`socialLogin`. They need a **development build** (`npx expo run:android`,
+`npx expo run:ios` or EAS Build): Expo Go and web don't show them.
+
+| Where | Variable | Value |
+| --- | --- | --- |
+| App `.env.local` | `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` | Google OAuth client id of type Web |
+| App `.env.local` | `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` | Google OAuth client id of type iOS; `app.config.js` also needs it at build time |
+| Backend | `GOOGLE_CLIENT_IDS` | The Google client ids, comma-separated |
+| Backend | `APPLE_CLIENT_IDS` | The iOS bundle id |
+
+Rebuild after changing the iOS client id. In Google Cloud, also add an Android
+OAuth client with the package name and the signing certificate's SHA-1.
+On iOS, Google is offered only together with Apple, as App Store rules ask.
+
 ## What's where
 
 | Path | Contents |
 | --- | --- |
 | `app/` | Screens (Expo Router). Tabs: Home, Shop, Wishlist, Cart, Account. |
-| `lib/api/` | Typed API client (`client.ts`: auth headers, single-flight token refresh, errors) and every store endpoint (`store.ts`). |
-| `providers/` | `AuthProvider` (session in SecureStore, sign-in/out, guest-cart merge, push registration) and `CartProvider` (one cart API for guests and signed-in customers). |
+| `lib/api/` | Typed API client (`client.ts`: auth headers, single-flight token refresh, errors) and every store endpoint (`store.ts`) and staff endpoint (`staff.ts`). |
+| `lib/i18n/` | All texts in Albanian, English, German and Serbian. |
+| `providers/` | `StaffProvider` (staff session and `can(module, action)`), `AuthProvider` (session in SecureStore, sign-in/out, guest-cart merge, push registration) and `CartProvider` (one cart API for guests and signed-in customers). |
+| `components/staff/` | Staff mode parts: scanner, work queues, order parcels and payments. |
 | `constants/theme.ts` | Design tokens: light/dark colors, spacing, radius, type ramp, shadows. |
 | `components/ui/` | Shared UI: `Text`, `Button`, `TextField`, `Price`, `Chip`, list rows, empty/error/loading states. |
 
@@ -67,15 +86,36 @@ Restart `npx expo start` after changing it. For Expo web, add the web origin
   code from the email or its link (`agmarket://reset-password?token=…`,
   `agmarket://verify-email?token=…`).
 
-## Backend contract for the newer features
+- **Terms:** sign-up sends the version of the page `terms`. When that page gets
+  a newer version, signed-in customers are asked again. Without the page nothing
+  is asked.
+- **Gift cards and points:** checkout shows the amount left to pay. When nothing
+  is left, the payment sheet is skipped. Points need an account and loyalty
+  turned on in the backend's settings.
+- **Returns:** guests can request returns from their order, but can't add photos.
+- **Offline:** with a stored session, the app opens with the last known profile.
 
-The app was built against these endpoints before the backend had them. If the
-backend ends up with different paths or fields, change them in
-`lib/api/store.ts` and `lib/api/types.ts`.
+## Staff mode
 
-| Feature | Endpoints and fields the app uses |
+For managers, workers and interns (Account → Staff mode). The backend refuses
+administrators; they use the web panel. Each action shows only when the role
+allows it, and the backend checks again.
+
+| Tab | What it does |
 | --- | --- |
-| Password reset | `POST /store/auth/forgot-password` `{ email }`; `POST /store/auth/reset-password` `{ email, code, newPassword }` or `{ token, newPassword }` → `{ customer, tokens }` |
-| Email verification | `customer.emailVerified`; `POST /store/auth/verify-email` `{ code }` (Bearer) or `{ token }`; `POST /store/auth/resend-verification` |
-| Card payments | checkout response `payment: { provider, clientSecret, publishableKey, customerId?, ephemeralKey? }`; `POST /store/orders/:id/payment`; `order.paymentMethod.provider` |
-| Guest checkout | `POST /store/cart/quote`; `POST /store/checkout/guest` → order + `accessToken` (+ `payment`); `GET /store/guest-orders/:id?token=`, `POST …/cancel`, `…/invoice/link`, `…/payment` |
+| Orders | Filters (also "Mine" and "Awaiting approval"), approve, assign to me, mark as paid, parcels with tracking, partial and full refunds |
+| Scan | Finds products and orders by barcode, SKU or order number |
+| Tasks | Orders to approve, refund requests, returns, support inbox, receiving deliveries, stock counts |
+| Alerts, Profile | Notifications and settings |
+
+Staff with two-factor sign-in type a code from their authenticator app or a
+backup code. Orders wait for approval only when the backend's
+`orderApprovalThreshold` setting is above 0. Stock counts save by themselves a
+moment after each change. The camera scanner is not available on web; type the
+code there.
+
+## API contract
+
+The backend is the source: `docs/mobile-integration.md` (shop),
+`docs/integration.md` (staff) and `docs/openapi.json` in `ecommerce-backend`.
+The app's side is in `lib/api/store.ts`, `lib/api/staff.ts` and `lib/api/types.ts`.
