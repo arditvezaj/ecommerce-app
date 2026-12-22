@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { FlatList, Pressable, View } from "react-native";
 
+import { ReviewExtras } from "@/components/reviews/ReviewExtras";
 import { StatusBadge, Stars } from "@/components/ui/Bits";
 import { ListSkeleton } from "@/components/ui/Skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/States";
@@ -54,6 +55,7 @@ export default function MyReviewsScreen() {
           <Text variant="subhead" tone="muted" numberOfLines={4}>
             {item.comment}
           </Text>
+          <ReviewExtras review={item} />
         </Pressable>
       )}
       ListEmptyComponent={<EmptyState icon="star-outline" title={t("account.noReviews")} message={t("account.noReviewsMessage")} />}

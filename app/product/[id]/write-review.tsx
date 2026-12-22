@@ -2,20 +2,24 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { Alert, Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 
 import { Button } from "@/components/ui/Button";
+import { PhotoPicker } from "@/components/ui/Photos";
 import { InlineNotice } from "@/components/ui/States";
 import { Text } from "@/components/ui/Text";
 import { TextField } from "@/components/ui/TextField";
 import { KeyboardAvoider, keyboardScrollProps } from "@/components/ui/KeyboardAvoider";
 import { screenPadding, spacing } from "@/constants/theme";
 import { useBottomPadding } from "@/hooks/useBottomPadding";
+import { usePhotos } from "@/hooks/usePhotos";
 import { useTheme } from "@/hooks/useTheme";
+import { showAlert } from "@/lib/alert";
 import { errorMessage } from "@/lib/api/client";
 import { api, queryKeys } from "@/lib/api/store";
 import { useT, type TranslationKey } from "@/lib/i18n";
 
+const MAX_PHOTOS = 5;
 const LABELS: TranslationKey[] = ["reviews.rating1", "reviews.rating2", "reviews.rating3", "reviews.rating4", "reviews.rating5"];
 
 export default function WriteReviewScreen() {
@@ -27,16 +31,17 @@ export default function WriteReviewScreen() {
   const [rating, setRating] = useState(0);
   const [title, setTitle] = useState("");
   const [comment, setComment] = useState("");
+  const photos = usePhotos(MAX_PHOTOS);
 
   const submit = useMutation({
-    mutationFn: () => api.reviews.create(id, { rating, title: title.trim() || undefined, comment: comment.trim() }),
+    mutationFn: () => api.reviews.create(id, { rating, title: title.trim() || undefined, comment: comment.trim(), images: photos.urls.length ? photos.urls : undefined }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.myReviews });
-      Alert.alert(t("reviews.thanksTitle"), t("reviews.thanksMessage"), [{ text: t("common.ok"), onPress: () => router.back() }]);
+      showAlert(t("reviews.thanksTitle"), t("reviews.thanksMessage"), [{ text: t("common.ok"), onPress: () => router.back() }]);
     },
   });
 
-  const canSubmit = rating > 0 && comment.trim().length > 0 && !submit.isPending;
+  const canSubmit = rating > 0 && comment.trim().length > 0 && !photos.busy && !submit.isPending;
 
   return (
     <KeyboardAvoider>
@@ -70,6 +75,8 @@ export default function WriteReviewScreen() {
           placeholder={t("reviews.commentPlaceholder")}
           style={{ minHeight: 120, textAlignVertical: "top" }}
         />
+
+        <PhotoPicker title={t("photos.title")} picker={photos} disabled={submit.isPending} />
 
         {submit.error ? <InlineNotice message={errorMessage(submit.error)} /> : null}
 

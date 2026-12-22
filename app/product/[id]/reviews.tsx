@@ -2,6 +2,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
 import { ActivityIndicator, FlatList, View } from "react-native";
 
+import { ReviewExtras } from "@/components/reviews/ReviewExtras";
 import { Stars } from "@/components/ui/Bits";
 import { Bone, ListRowSkeleton, SkeletonPulse } from "@/components/ui/Skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/States";
@@ -103,6 +104,7 @@ export default function ReviewsScreen() {
           </View>
           {item.title ? <Text variant="headline">{item.title}</Text> : null}
           <Text tone="muted">{item.comment}</Text>
+          <ReviewExtras review={item} />
           <Text variant="caption" tone="subtle">
             {item.authorName}
           </Text>
