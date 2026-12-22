@@ -46,8 +46,16 @@ export function StaffOrderCard({ order, showReason }: { order: StaffOrder; showR
         </Text>
       </View>
       <Text variant="caption" tone="subtle">
-        {formatDate(order.createdAt, true)}
+        {[formatDate(order.createdAt, true), order.assignedTo?.name].filter(Boolean).join(" · ")}
       </Text>
+      {order.awaitingApproval ? (
+        <View style={{ flexDirection: "row", gap: spacing.xs, alignItems: "center", padding: spacing.sm, borderRadius: radius.sm, backgroundColor: colors.warningSoft }}>
+          <Ionicons name="shield-half" size={14} color={colors.warning} />
+          <Text variant="footnote" style={{ color: colors.warning, flex: 1 }}>
+            {t("staff.awaitingApproval")}
+          </Text>
+        </View>
+      ) : null}
       {order.refundRequest ? (
         <View style={{ flexDirection: "row", gap: spacing.xs, alignItems: "flex-start", padding: spacing.sm, borderRadius: radius.sm, backgroundColor: colors.warningSoft }}>
           <Ionicons name="return-down-back" size={14} color={colors.warning} style={{ marginTop: 2 }} />

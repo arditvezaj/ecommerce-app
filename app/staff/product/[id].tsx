@@ -47,6 +47,11 @@ export default function StaffProductScreen() {
           <Text variant="subhead" tone="muted" selectable>
             {t("staff.sku")} {data.sku}
           </Text>
+          {data.barcode ? (
+            <Text variant="footnote" tone="subtle" selectable>
+              {t("staff.barcode")} {data.barcode}
+            </Text>
+          ) : null}
         </View>
       </View>
 

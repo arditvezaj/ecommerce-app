@@ -1,10 +1,12 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Stack, useLocalSearchParams } from "expo-router";
+import { useMutation } from "@tanstack/react-query";
+import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { Alert, Linking, ScrollView, View } from "react-native";
+import { Linking, ScrollView, View } from "react-native";
 
-import { Row, Section, StatusBadge, SummaryLine } from "@/components/ui/Bits";
+import { MarkPaid, StaffAfterSale, StaffParcels } from "@/components/staff/OrderParts";
+import { paymentLabel, Row, Section, StatusBadge, SummaryLine } from "@/components/ui/Bits";
 import { Button } from "@/components/ui/Button";
+import { Checkbox } from "@/components/ui/Checkbox";
 import { KeyboardAvoider, keyboardScrollProps } from "@/components/ui/KeyboardAvoider";
 import { OrderDetailSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState, InlineNotice } from "@/components/ui/States";
@@ -13,12 +15,15 @@ import { TextField } from "@/components/ui/TextField";
 import { radius, screenPadding, spacing } from "@/constants/theme";
 import { useBottomPadding } from "@/hooks/useBottomPadding";
 import { useRefreshControl } from "@/hooks/useRefreshControl";
+import { useStaffOrder } from "@/hooks/useStaffOrder";
 import { useFormatDate, useMoney } from "@/hooks/useStore";
 import { useTheme } from "@/hooks/useTheme";
+import { showAlert } from "@/lib/alert";
 import { errorMessage } from "@/lib/api/client";
-import { staffApi, staffKeys, type StaffOrder, type StaffOrderStatus } from "@/lib/api/staff";
+import { staffApi, type StaffOrder, type StaffOrderStatus } from "@/lib/api/staff";
 import { formatAddress } from "@/lib/format";
 import { useT, type TranslationKey } from "@/lib/i18n";
+import { isPaid, moneyLeftToRefund } from "@/lib/staffOrder";
 import { useStaff } from "@/providers/StaffProvider";
 
 /** The next fulfilment step from each status, and its button label. */
@@ -28,13 +33,6 @@ const NEXT_STEP: Partial<Record<StaffOrderStatus, { status: StaffOrderStatus; la
   shipped: { status: "delivered", label: "staff.actionMarkDelivered", icon: "checkmark-done-outline" },
 };
 
-const PAYMENT_LABELS: Record<string, TranslationKey> = {
-  pending: "orders.payment_pending",
-  paid: "orders.payment_paid",
-  failed: "orders.payment_failed",
-  refunded: "orders.payment_refunded",
-};
-
 export default function StaffOrderScreen() {
   const t = useT();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -42,22 +40,19 @@ export default function StaffOrderScreen() {
   const money = useMoney();
   const formatDate = useFormatDate();
   const bottomPadding = useBottomPadding();
-  const queryClient = useQueryClient();
-  const { can } = useStaff();
+  const { can, user } = useStaff();
   const [reason, setReason] = useState("");
   const [requestOpen, setRequestOpen] = useState(false);
   const [sent, setSent] = useState(false);
-  const order = useQuery({ queryKey: staffKeys.order(id), queryFn: () => staffApi.orders.get(id) });
+  const [collected, setCollected] = useState(false);
+  const { order, saved } = useStaffOrder(id);
   const refreshControl = useRefreshControl(() => order.refetch());
 
   const action = useMutation({
     mutationFn: (run: () => Promise<StaffOrder>) => run(),
-    onSuccess: (updated) => {
-      queryClient.setQueryData(staffKeys.order(id), updated);
-      void queryClient.invalidateQueries({ queryKey: ["staff", "orders"] });
-    },
+    onSuccess: saved,
     onError: (error) => {
-      Alert.alert(t("staff.actionFailed"), errorMessage(error));
+      showAlert(t("staff.actionFailed"), errorMessage(error));
       void order.refetch();
     },
   });
@@ -69,12 +64,15 @@ export default function StaffOrderScreen() {
   const canUpdate = can("orders", "update");
   const canApprove = can("orders", "approve");
   const open = data.status !== "cancelled" && data.status !== "refunded";
-  const next = NEXT_STEP[data.status];
-  const paymentKey = PAYMENT_LABELS[data.paymentStatus];
+  const next = data.awaitingApproval ? undefined : NEXT_STEP[data.status];
+  // Cash on delivery: the courier may bring the money back with the news.
+  const canCollect = next?.status === "delivered" && !data.paymentProvider && !isPaid(data) && data.amountDue > 0;
+  const mine = data.assignedTo?.id === user?.id;
+  const paymentKey = paymentLabel[data.paymentStatus];
   const busy = action.isPending;
 
   const confirm = (title: string, message: string, confirmLabel: string, run: () => Promise<StaffOrder>, destructive = true) =>
-    Alert.alert(title, message, [
+    showAlert(title, message, [
       { text: t("common.cancel"), style: "cancel" },
       { text: confirmLabel, style: destructive ? "destructive" : "default", onPress: () => action.mutate(run) },
     ]);
@@ -111,6 +109,7 @@ export default function StaffOrderScreen() {
           <Text variant="footnote" tone="muted">
             {t("staff.payment")}: <Text variant="footnote">{paymentKey ? t(paymentKey) : data.paymentStatus}</Text>
           </Text>
+          {canUpdate && canCollect ? <Checkbox label={t("staff.moneyCollected", { amount: money(data.amountDue) })} checked={collected} onChange={setCollected} disabled={busy} /> : null}
           {canUpdate && next ? (
             <Button
               title={t(next.label)}
@@ -118,12 +117,42 @@ export default function StaffOrderScreen() {
               size="lg"
               fullWidth
               loading={busy}
-              onPress={() => action.mutate(() => staffApi.orders.setStatus(id, next.status))}
+              onPress={() => action.mutate(() => staffApi.orders.setStatus(id, next.status, canCollect && collected ? true : undefined))}
             />
           ) : null}
         </View>
 
         {!canUpdate ? <InlineNotice tone="accent" message={t("staff.readOnly")} /> : null}
+
+        {/* Over the approval limit */}
+        {open && data.awaitingApproval ? (
+          <View style={{ gap: spacing.md, padding: spacing.lg, borderRadius: radius.lg, borderCurve: "continuous", backgroundColor: colors.warningSoft }}>
+            <Text variant="callout" style={{ color: colors.warning, fontWeight: "700" }}>
+              {t("staff.awaitingApproval")}
+            </Text>
+            <Text variant="body">{t("staff.awaitingApprovalMessage")}</Text>
+            {canApprove ? <Button title={t("staff.approveOrder")} icon="shield-checkmark-outline" loading={busy} onPress={() => action.mutate(() => staffApi.orders.approve(id))} /> : null}
+          </View>
+        ) : null}
+
+        {/* Who packs it */}
+        {open ? (
+          <Section>
+            <Row
+              first
+              icon="person-circle-outline"
+              title={t("staff.assignedTo")}
+              subtitle={data.assignedTo?.name ?? t("staff.nobody")}
+              trailing={
+                canUpdate && user ? (
+                  <Button title={t(mine ? "staff.unassign" : "staff.assignToMe")} size="sm" variant="outline" disabled={busy} onPress={() => action.mutate(() => staffApi.orders.assign(id, mine ? null : user.id))} />
+                ) : undefined
+              }
+            />
+          </Section>
+        ) : null}
+
+        <MarkPaid order={data} canUpdate={canUpdate} onSaved={saved} onFailed={() => void order.refetch()} />
 
         {/* Refund request: managers decide, others see it */}
         {data.refundRequest ? (
@@ -205,9 +234,19 @@ export default function StaffOrderScreen() {
             </View>
           ))}
           <View style={{ padding: spacing.lg, borderTopWidth: 0.5, borderTopColor: colors.border }}>
-            <SummaryLine label={t("staff.total")} value={money(data.total)} strong />
+            <SummaryLine label={t("staff.total")} value={money(data.total)} strong={data.giftCardTotal === 0} />
+            {data.giftCardTotal > 0 ? (
+              <>
+                <SummaryLine label={t("ui.giftCardLine")} value={`−${money(data.giftCardTotal)}`} tone="success" />
+                <SummaryLine label={t("ui.amountToPay")} value={money(data.amountDue)} strong />
+              </>
+            ) : null}
+            {data.refundedTotal > 0 ? <SummaryLine label={t("ui.refundedLine")} value={`−${money(data.refundedTotal)}`} /> : null}
           </View>
         </Section>
+
+        <StaffParcels order={data} canUpdate={canUpdate} onSaved={saved} onFailed={() => void order.refetch()} />
+        <StaffAfterSale order={data} />
 
         {/* History */}
         {data.timeline.length ? (
@@ -234,6 +273,9 @@ export default function StaffOrderScreen() {
         ) : null}
 
         {/* Less common actions */}
+        {open && canApprove && isPaid(data) && moneyLeftToRefund(data) > 0 ? (
+          <Button title={t("staff.partialRefund")} icon="cut-outline" variant="outline" disabled={busy} onPress={() => router.push({ pathname: "/staff/order/[id]/refund", params: { id } })} />
+        ) : null}
         {open && canUpdate ? (
           <View style={{ gap: spacing.md }}>
             {!canApprove && !data.refundRequest ? (

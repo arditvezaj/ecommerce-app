@@ -61,11 +61,11 @@ export default function StaffTabLayout() {
       />
       <Tabs.Screen name="scan" options={{ title: t("staff.tabScan"), tabBarIcon: icon("barcode", "barcode-outline") }} />
       <Tabs.Screen
-        name="approvals"
+        name="tasks"
         options={{
-          title: t("staff.tabApprovals"),
+          title: t("staff.tabTasks"),
           tabBarIcon: icon("checkmark-done-circle", "checkmark-done-circle-outline"),
-          href: can("orders", "approve") ? undefined : null,
+          href: can("orders", "view") || can("support", "view") || can("inventory", "view") ? undefined : null,
         }}
       />
       <Tabs.Screen

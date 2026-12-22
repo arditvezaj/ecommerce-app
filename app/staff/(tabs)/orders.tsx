@@ -11,9 +11,12 @@ import { screenPadding, spacing } from "@/constants/theme";
 import { useRefreshControl } from "@/hooks/useRefreshControl";
 import { staffApi, staffKeys, type StaffOrderStatus } from "@/lib/api/staff";
 import { useT, type TranslationKey } from "@/lib/i18n";
+import { useStaff } from "@/providers/StaffProvider";
 
-const FILTERS: { key: string; label: TranslationKey; statuses?: StaffOrderStatus[] }[] = [
+const FILTERS: { key: string; label: TranslationKey; statuses?: StaffOrderStatus[]; awaitingApproval?: boolean }[] = [
   { key: "todo", label: "staff.filterTodo", statuses: ["pending", "processing"] },
+  { key: "mine", label: "staff.filterMine", statuses: ["pending", "processing", "shipped"] },
+  { key: "approval", label: "staff.filterApproval", awaitingApproval: true },
   { key: "shipped", label: "staff.filterShipped", statuses: ["shipped"] },
   { key: "done", label: "staff.filterDone", statuses: ["delivered"] },
   { key: "all", label: "staff.filterAll" },
@@ -22,9 +25,10 @@ const FILTERS: { key: string; label: TranslationKey; statuses?: StaffOrderStatus
 /** The fulfilment queue: orders to pack and ship, newest first. */
 export default function StaffOrdersScreen() {
   const t = useT();
+  const { user } = useStaff();
   const [filter, setFilter] = useState(FILTERS[0]);
   const [search, setSearch] = useState("");
-  const query = { statuses: filter.statuses, search: search.trim() || undefined };
+  const query = { statuses: filter.statuses, awaitingApproval: filter.awaitingApproval, assignedToId: filter.key === "mine" ? user?.id : undefined, search: search.trim() || undefined };
   const orders = useQuery({
     queryKey: staffKeys.orders(query),
     queryFn: () => staffApi.orders.list(query),
