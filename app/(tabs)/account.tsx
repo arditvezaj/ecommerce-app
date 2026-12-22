@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
-import { Alert, Linking, ScrollView, View } from "react-native";
+import { ScrollView, View } from "react-native";
 
 import { PreferencesSection } from "@/components/settings/PreferencesSection";
 import { CountBadge, Row, Section } from "@/components/ui/Bits";
@@ -12,6 +12,7 @@ import { radius, screenPadding, spacing } from "@/constants/theme";
 import { useRefreshControl } from "@/hooks/useRefreshControl";
 import { useFormatDate, useMoney, useStoreConfig } from "@/hooks/useStore";
 import { useTheme } from "@/hooks/useTheme";
+import { showAlert } from "@/lib/alert";
 import { api, queryKeys } from "@/lib/api/store";
 import { useGuestOrders } from "@/lib/guestOrders";
 import { useT } from "@/lib/i18n";
@@ -27,14 +28,13 @@ export default function AccountScreen() {
   const guestOrderList = useGuestOrders();
   const signedIn = status === "signedIn";
   const unread = useQuery({ queryKey: queryKeys.unreadCount, queryFn: api.notifications.unreadCount, enabled: signedIn });
-  const supportEmail = config.data?.supportEmail;
   // Picks up profile changes made elsewhere (web shop, another device) and the latest unread count.
   const refreshControl = useRefreshControl(() =>
     Promise.all([config.refetch(), signedIn ? unread.refetch() : null, signedIn ? api.auth.me().then(setCustomer) : null]),
   );
 
   const confirmSignOut = () =>
-    Alert.alert(t("nav.signOutTitle"), t("nav.signOutMessage"), [
+    showAlert(t("nav.signOutTitle"), t("nav.signOutMessage"), [
       { text: t("common.cancel"), style: "cancel" },
       { text: t("common.signOut"), style: "destructive", onPress: () => void signOut() },
     ]);
@@ -112,6 +112,7 @@ export default function AccountScreen() {
         <>
           <Section title={t("nav.sectionShopping")}>
             <Row first icon="receipt-outline" title={t("nav.myOrders")} onPress={() => router.push("/orders")} />
+            <Row icon="return-down-back-outline" title={t("returns.title")} onPress={() => router.push("/returns")} />
             <Row icon="heart-outline" title={t("nav.wishlist")} onPress={() => router.navigate("/wishlist")} />
             <Row
               icon="notifications-outline"
@@ -119,13 +120,18 @@ export default function AccountScreen() {
               trailing={<CountBadge count={unread.data?.unreadCount ?? 0} />}
               onPress={() => router.push("/notifications")}
             />
+            {/* Only while the store runs its points programme. */}
+            {config.data?.loyalty ? <Row icon="gift-outline" title={t("loyalty.title")} value={customer?.loyaltyPoints !== undefined ? String(customer.loyaltyPoints) : undefined} onPress={() => router.push("/loyalty")} /> : null}
+            <Row icon="pricetag-outline" title={t("alerts.title")} onPress={() => router.push("/alerts")} />
             <Row icon="star-outline" title={t("nav.myReviews")} onPress={() => router.push("/account/reviews")} />
           </Section>
 
           <Section title={t("nav.sectionAccount")}>
             <Row first icon="person-outline" title={t("nav.editProfile")} onPress={() => router.push("/account/edit")} />
             <Row icon="location-outline" title={t("nav.addresses")} onPress={() => router.push("/addresses")} />
-            <Row icon="lock-closed-outline" title={t("nav.changePassword")} onPress={() => router.push("/account/password")} />
+            {/* Google and Apple accounts have no password to change. */}
+            {customer?.hasPassword !== false ? <Row icon="lock-closed-outline" title={t("nav.changePassword")} onPress={() => router.push("/account/password")} /> : null}
+            <Row icon="shield-checkmark-outline" title={t("privacy.title")} onPress={() => router.push("/account/privacy")} />
           </Section>
         </>
       ) : null}
@@ -146,11 +152,12 @@ export default function AccountScreen() {
       <Section title={t("nav.sectionHelp")}>
         <Row
           first
-          icon="mail-outline"
-          title={t("nav.contactSupport")}
-          subtitle={supportEmail ?? undefined}
-          onPress={supportEmail ? () => void Linking.openURL(`mailto:${supportEmail}`) : undefined}
+          icon="help-circle-outline"
+          title={t("support.faq")}
+          onPress={() => router.push("/help")}
         />
+        <Row icon="chatbubbles-outline" title={t("nav.contactSupport")} onPress={() => router.push("/support")} />
+        <Row icon="card-outline" title={t("loyalty.giftCardTitle")} onPress={() => router.push("/gift-card")} />
       </Section>
 
       {signedIn ? (
