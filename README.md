@@ -1,6 +1,12 @@
-# Ecommerce customer app
+# Ecommerce Mobile
 
-Expo (SDK 58) shopping app for customers. It talks to the `/store/*` API of
+[![CI](https://github.com/arditvezaj/ecommerce-app/actions/workflows/ci.yml/badge.svg)](https://github.com/arditvezaj/ecommerce-app/actions/workflows/ci.yml)
+
+The mobile app of an ecommerce platform, built with React Native, Expo (SDK 58)
+and TypeScript. It is one part of a three-part system: this app for shoppers,
+with a staff mode, a Next.js admin dashboard, and a NestJS REST API behind both.
+
+The shop uses the `/store/*` API of
 [`ecommerce-backend`](../ecommerce-backend) (see its `docs/mobile-integration.md`).
 
 ## Run it
@@ -14,6 +20,14 @@ The app uses the public backend, so you don't need to run one yourself. Its data
 is real: orders, reviews and account changes made in the app are saved there.
 Sign in with your own account, or create one in the app. Staff mode needs a
 staff account.
+
+| Script | What it does |
+| --- | --- |
+| `npm start` | Starts the Expo dev server |
+| `npm run android` | Opens the app on an Android emulator |
+| `npm run ios` | Opens the app on an iOS simulator |
+| `npm run web` | Runs the app in the browser |
+| `npm run lint` | Runs ESLint |
 
 ## Pointing the app at the API
 
@@ -121,3 +135,7 @@ code there.
 The backend is the source: `docs/mobile-integration.md` (shop),
 `docs/integration.md` (staff) and `docs/openapi.json` in `ecommerce-backend`.
 The app's side is in `lib/api/store.ts`, `lib/api/staff.ts` and `lib/api/types.ts`.
+
+## License
+
+[MIT](LICENSE)
