@@ -3,9 +3,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useState } from "react";
-import { ActivityIndicator, Alert, Pressable, ScrollView, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
 
-import { Row, Section, StatusBadge, SummaryLine } from "@/components/ui/Bits";
+import { OrderAgain, OrderReturns, Parcels, Refunds } from "@/components/orders/AfterSale";
+import { paymentLabel, Row, Section, StatusBadge, statusLabel, SummaryLine } from "@/components/ui/Bits";
 import { Button } from "@/components/ui/Button";
 import { RemoteImage } from "@/components/ui/RemoteImage";
 import { OrderDetailSkeleton } from "@/components/ui/Skeleton";
@@ -16,6 +17,7 @@ import { useBottomPadding } from "@/hooks/useBottomPadding";
 import { useRefreshControl } from "@/hooks/useRefreshControl";
 import { useFormatDate, useMoney, useStoreConfig } from "@/hooks/useStore";
 import { useTheme } from "@/hooks/useTheme";
+import { showAlert } from "@/lib/alert";
 import { errorMessage } from "@/lib/api/client";
 import { api, queryKeys } from "@/lib/api/store";
 import type { Order } from "@/lib/api/types";
@@ -23,26 +25,10 @@ import { resolveServerUrl } from "@/lib/config";
 import { formatAddress } from "@/lib/format";
 import { useGuestOrders } from "@/lib/guestOrders";
 import { cardPaymentsSupported, collectPayment, type PaymentOutcome } from "@/lib/payments";
-import { useT, type TranslationKey } from "@/lib/i18n";
+import { useT } from "@/lib/i18n";
 import { useAuth } from "@/providers/AuthProvider";
 
 const STEPS = ["pending", "processing", "shipped", "delivered"] as const;
-
-const STATUS_LABELS: Record<string, TranslationKey> = {
-  pending: "ui.statusPending",
-  processing: "ui.statusProcessing",
-  shipped: "ui.statusShipped",
-  delivered: "ui.statusDelivered",
-  cancelled: "ui.statusCancelled",
-  refunded: "ui.statusRefunded",
-};
-
-const PAYMENT_LABELS: Record<string, TranslationKey> = {
-  pending: "orders.payment_pending",
-  paid: "orders.payment_paid",
-  failed: "orders.payment_failed",
-  refunded: "orders.payment_refunded",
-};
 
 export default function OrderScreen() {
   const t = useT();
@@ -89,7 +75,9 @@ export default function OrderScreen() {
     refetchInterval: (query) =>
       paymentResult === "paid" && query.state.data?.paymentStatus !== "paid" && query.state.dataUpdateCount < 15 ? 2000 : false,
   });
-  const refreshControl = useRefreshControl(() => order.refetch());
+  const refreshControl = useRefreshControl(() =>
+    Promise.all([order.refetch(), queryClient.invalidateQueries({ queryKey: queryKeys.orderReturns(id) }), queryClient.invalidateQueries({ queryKey: queryKeys.returnEligibility(id) })]),
+  );
 
   const updated = (next: Order) => {
     queryClient.setQueryData(source.key, next);
@@ -99,7 +87,7 @@ export default function OrderScreen() {
   const cancel = useMutation({
     mutationFn: source.cancel,
     onSuccess: updated,
-    onError: (error) => Alert.alert(t("orders.cancelFailed"), errorMessage(error)),
+    onError: (error) => showAlert(t("orders.cancelFailed"), errorMessage(error)),
   });
 
   // The PDF needs a bearer token, which a browser can't send, so ask for a short-lived signed
@@ -110,17 +98,17 @@ export default function OrderScreen() {
     onSuccess: async ({ url }) => {
       await WebBrowser.openBrowserAsync(resolveServerUrl(url) ?? url);
     },
-    onError: (error) => Alert.alert(t("orders.invoiceFailed"), errorMessage(error)),
+    onError: (error) => showAlert(t("orders.invoiceFailed"), errorMessage(error)),
   });
 
   const pay = useMutation({
     mutationFn: async () => collectPayment((await source.payment()).payment, config.data?.storeName ?? ""),
     onSuccess: (outcome) => {
       setPaymentResult(outcome.status);
-      if (outcome.status === "failed") Alert.alert(t("payment.failedTitle"), outcome.message ?? t("payment.failedMessage"));
+      if (outcome.status === "failed") showAlert(t("payment.failedTitle"), outcome.message ?? t("payment.failedMessage"));
       void order.refetch();
     },
-    onError: (error) => Alert.alert(t("payment.failedTitle"), errorMessage(error)),
+    onError: (error) => showAlert(t("payment.failedTitle"), errorMessage(error)),
   });
 
   if (isGuest && !guestRef) {
@@ -132,7 +120,7 @@ export default function OrderScreen() {
   const data = order.data;
   const closed = data.status === "cancelled" || data.status === "refunded";
   const stepIndex = STEPS.indexOf(data.status as (typeof STEPS)[number]);
-  const paymentKey = PAYMENT_LABELS[data.paymentStatus];
+  const paymentKey = paymentLabel[data.paymentStatus];
   // The server decides (open, unpaid card order before its deadline); older servers don't send canPay.
   const unpaid = data.paymentStatus === "pending" || data.paymentStatus === "failed";
   const canPay = cardPaymentsSupported && (data.canPay ?? (!closed && unpaid && data.paymentProvider === "stripe"));
@@ -158,14 +146,12 @@ export default function OrderScreen() {
   // Timeline labels come from the server in English, keyed by status; translate the ones we know.
   const timelineLabel = (event: { status: string; label: string }) => {
     if (event.status === "pending") return t("orders.timelinePlaced");
-    if (event.status === "paid") return t("payment.paidTitle");
-    if (event.status === "payment_failed") return t("payment.failedTitle");
-    const key = STATUS_LABELS[event.status];
+    const key = statusLabel[event.status];
     return key ? t(key) : event.label;
   };
 
   const confirmCancel = () =>
-    Alert.alert(t("orders.cancelTitle"), t("orders.cancelMessage"), [
+    showAlert(t("orders.cancelTitle"), t("orders.cancelMessage"), [
       { text: t("orders.keepOrder"), style: "cancel" },
       { text: t("orders.cancelOrder"), style: "destructive", onPress: () => cancel.mutate() },
     ]);
@@ -189,7 +175,7 @@ export default function OrderScreen() {
       ) : null}
 
       {paymentNotice ? <InlineNotice tone={paymentNotice.tone} message={paymentNotice.message} /> : null}
-      {canPay ? <Button title={t("payment.payNow", { amount: money(data.total) })} size="lg" fullWidth icon="card-outline" loading={pay.isPending} onPress={() => pay.mutate()} /> : null}
+      {canPay ? <Button title={t("payment.payNow", { amount: money(data.amountDue) })} size="lg" fullWidth icon="card-outline" loading={pay.isPending} onPress={() => pay.mutate()} /> : null}
 
       {isGuest && guestRef ? (
         <View style={{ gap: spacing.sm, padding: spacing.lg, borderRadius: radius.lg, backgroundColor: colors.surface }}>
@@ -223,7 +209,7 @@ export default function OrderScreen() {
                       {done ? <Ionicons name="checkmark" size={14} color="#FFFFFF" /> : null}
                     </View>
                     <Text variant="caption" tone={done ? "default" : "subtle"} style={{ textAlign: "center" }}>
-                      {t(STATUS_LABELS[step])}
+                      {t(statusLabel[step])}
                     </Text>
                   </View>
                   {index < STEPS.length - 1 ? <View style={{ flex: 1, height: 2, marginBottom: 18, backgroundColor: index < stepIndex ? colors.accent : colors.surfaceMuted }} /> : null}
@@ -237,6 +223,8 @@ export default function OrderScreen() {
           {data.paymentMethod?.name ? ` · ${data.paymentMethod.name}` : ""}
         </Text>
       </View>
+
+      <Parcels order={data} />
 
       {/* Items */}
       <View style={{ gap: spacing.sm }}>
@@ -274,8 +262,17 @@ export default function OrderScreen() {
         {data.discountTotal > 0 ? <SummaryLine label={data.couponCode ? t("orders.discountWithCode", { code: data.couponCode }) : t("common.discount")} value={`−${money(data.discountTotal)}`} tone="success" /> : null}
         <SummaryLine label={`${t("common.shipping")}${data.shippingMethod?.name ? ` · ${data.shippingMethod.name}` : ""}`} value={data.shippingTotal === 0 ? t("common.free") : money(data.shippingTotal)} />
         {data.taxTotal > 0 ? <SummaryLine label={t("common.tax")} value={money(data.taxTotal)} /> : null}
-        <SummaryLine label={t("common.total")} value={money(data.total)} strong />
+        <SummaryLine label={t("common.total")} value={money(data.total)} strong={data.giftCardTotal === 0} />
+        {data.giftCardTotal > 0 ? (
+          <>
+            <SummaryLine label={data.giftCardLast4 ? t("ui.giftCardEnding", { last4: data.giftCardLast4 }) : t("ui.giftCardLine")} value={`−${money(data.giftCardTotal)}`} tone="success" />
+            <SummaryLine label={t("ui.amountToPay")} value={money(data.amountDue)} strong />
+          </>
+        ) : null}
+        {data.refundedTotal > 0 ? <SummaryLine label={t("ui.refundedLine")} value={`−${money(data.refundedTotal)}`} /> : null}
       </View>
+
+      <Refunds order={data} isGuest={isGuest} />
 
       {/* Invoice */}
       {data.invoice ? (
@@ -290,6 +287,8 @@ export default function OrderScreen() {
           />
         </Section>
       ) : null}
+
+      <OrderReturns order={data} guestToken={isGuest ? token : undefined} />
 
       {/* Delivery */}
       <View style={{ gap: spacing.sm }}>
@@ -338,6 +337,9 @@ export default function OrderScreen() {
         </View>
       ) : null}
 
+      {/* Fills the account's cart; a guest's cart lives on the device. */}
+      {isGuest ? null : <OrderAgain order={data} />}
+      {isGuest ? null : <Button title={t("support.orderHelp")} icon="help-circle-outline" variant="ghost" fullWidth onPress={() => router.push({ pathname: "/support/new", params: { orderId: data.id, orderNumber: data.orderNumber } })} />}
       {data.canCancel ? <Button title={t("orders.cancelOrder")} variant="danger" fullWidth loading={cancel.isPending} onPress={confirmCancel} /> : null}
     </ScrollView>
   );
