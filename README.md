@@ -5,31 +5,33 @@ Expo (SDK 58) shopping app for customers. It talks to the `/store/*` API of
 
 ## Run it
 
-1. Start the backend (`pnpm start:dev` in `ecommerce-backend`, port 4000 by default).
-2. Install and start the app:
+```bash
+npm install
+npx expo start
+```
 
-   ```bash
-   npm install
-   npx expo start
-   ```
-
-Test accounts (seeded by the backend, password `password123`):
-
-- Customer: `customer@ag-market.com`
-- Staff mode: `manager@ag-market.com`, `worker@ag-market.com`, `intern@ag-market.com`
+The app uses the public backend, so you don't need to run one yourself. Its data
+is real: orders, reviews and account changes made in the app are saved there.
+Sign in with your own account, or create one in the app. Staff mode needs a
+staff account.
 
 ## Pointing the app at the API
 
-By default the app calls port 4000 on the machine that runs Metro, so a phone
-on the same Wi-Fi reaches your computer, and web uses `http://localhost:4000`.
-To use another server, create `.env.local`:
+`.env` points the app at the public backend,
+`https://ecommerce-backend-m6w7.onrender.com`. To use another server, set it in
+`.env.local`, which is not committed:
 
 ```env
-EXPO_PUBLIC_API_URL=https://api.ag-market.com
+EXPO_PUBLIC_API_URL=http://192.168.1.20:4000
 ```
 
-Restart `npx expo start` after changing it. For Expo web, add the web origin
-(for example `http://localhost:8081`) to the backend's `CORS_ORIGIN`.
+For a backend on your computer (`pnpm start:dev` in `ecommerce-backend`), leave
+the value empty (`EXPO_PUBLIC_API_URL=`). The app then calls port 4000 on the
+machine that runs Metro, so a phone on the same Wi-Fi reaches it, and web uses
+`http://localhost:4000`.
+
+Restart `npx expo start` after changing it. For Expo web, the backend's
+`CORS_ORIGIN` must list the web origin (for example `http://localhost:8081`).
 
 ## Google and Apple sign-in
 
@@ -69,8 +71,8 @@ On iOS, Google is offered only together with Apple, as App Store rules ask.
   registration; in-app notifications still work.
 - **Invoices:** orders placed in the app show an Invoice row on the order
   screen. Tapping it asks the API for a 5-minute signed link and opens the PDF
-  in the in-app browser. Seeded orders have no invoice, so the row is hidden
-  for them; place an order to see it.
+  in the in-app browser. The row is hidden for orders
+  without an invoice.
 - **Card payments (Stripe):** payment methods with `provider: "stripe"` are
   paid with the Stripe Payment Sheet right after the order is created. If the
   customer dismisses it or the card is declined, the order stays unpaid and
