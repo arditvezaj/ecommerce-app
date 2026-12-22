@@ -140,6 +140,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
             currency: lines.length ? (productQueries[0]?.data?.currency ?? "EUR") : "EUR",
             coupon: null,
             shippingMethod: null,
+            loyaltyPointsUsed: 0,
+            loyaltyDiscount: 0,
+            giftCard: null,
+            amountDue: subtotal,
           }
         : null,
       itemCount,

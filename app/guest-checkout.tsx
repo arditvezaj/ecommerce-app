@@ -5,7 +5,7 @@ import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Group, Option } from "@/components/checkout/Parts";
-import { SummaryLine } from "@/components/ui/Bits";
+import { ApplyField, DeliverySection, GiftCardField, Totals } from "@/components/checkout/Sections";
 import { Button } from "@/components/ui/Button";
 import { KeyboardAvoider, keyboardScrollProps } from "@/components/ui/KeyboardAvoider";
 import { RemoteImage } from "@/components/ui/RemoteImage";
@@ -14,6 +14,8 @@ import { EmptyState, ErrorState, InlineNotice } from "@/components/ui/States";
 import { Text } from "@/components/ui/Text";
 import { TextField } from "@/components/ui/TextField";
 import { radius, screenPadding, shadows, spacing } from "@/constants/theme";
+import { useDebounced } from "@/hooks/useDebounced";
+import { useDelivery } from "@/hooks/useDelivery";
 import { useMoney, useStoreConfig } from "@/hooks/useStore";
 import { useTheme } from "@/hooks/useTheme";
 import { errorMessage } from "@/lib/api/client";
@@ -45,24 +47,28 @@ export default function GuestCheckoutScreen() {
 
   const [form, setForm] = useState<Form>({ email: "", name: "", phone: "", line1: "", line2: "", city: "", region: "", postalCode: "", country: "" });
   const [touched, setTouched] = useState(false);
-  const [pickedShippingId, setShippingId] = useState<string | null>(null);
   const [pickedPaymentId, setPaymentId] = useState<string | null>(null);
-  const [couponInput, setCouponInput] = useState(() => pendingCoupon.get() ?? "");
   const [coupon, setCoupon] = useState<string | undefined>(() => pendingCoupon.get() ?? undefined);
+  const [giftCard, setGiftCard] = useState<string | undefined>();
   const [note, setNote] = useState("");
 
-  const shippingId = pickedShippingId ?? config.data?.shippingMethods[0]?.id ?? null;
   const allPaymentMethods = config.data?.paymentMethods ?? [];
   const paymentMethods = allPaymentMethods.filter((method) => cardPaymentsSupported || !isCardMethod(method));
   const paymentId = pickedPaymentId ?? paymentMethods[0]?.id ?? null;
   const paysByCard = isCardMethod(paymentMethods.find((method) => method.id === paymentId));
 
+  // Delivery prices and tax follow the address; wait for a pause in typing before asking again.
+  const country = useDebounced(form.country.trim(), 600) || undefined;
+  const city = useDebounced(form.city.trim(), 600) || undefined;
+  const addressSettled = (country ?? "") === form.country.trim() && (city ?? "") === form.city.trim();
   const items = guestCart.toMergeItems();
-  const quoteBody = { items, couponCode: coupon, shippingMethodId: shippingId ?? undefined };
+  const delivery = useDelivery({ items, country, city, couponCode: coupon });
+  const shippingId = delivery.selectedId;
+  const quoteBody = { items, couponCode: coupon, shippingMethodId: shippingId ?? undefined, country, city, giftCardCode: giftCard };
   const quote = useQuery({
     queryKey: queryKeys.guestQuote(quoteBody),
     queryFn: () => api.cart.quote(quoteBody),
-    enabled: Boolean(shippingId) && lines.length > 0,
+    enabled: lines.length > 0,
     placeholderData: (previous) => previous,
   });
 
@@ -97,6 +103,7 @@ export default function GuestCheckoutScreen() {
         shippingMethodId: shippingId!,
         paymentMethodId: paymentId!,
         couponCode: coupon,
+        giftCardCode: giftCard,
         note: note.trim() || undefined,
       }),
     onSuccess: async ({ payment, accessToken, ...order }) => {
@@ -120,7 +127,12 @@ export default function GuestCheckoutScreen() {
   const summary = quote.data?.summary;
   const quotedItems = quote.data?.items ?? [];
   const couponError = coupon ? summary?.couponError : undefined;
-  const ready = Boolean(shippingId && paymentId && summary && summary.itemCount > 0 && !couponError && !summary.shippingError);
+  const couponSaving = summary ? Math.round((summary.discountTotal - summary.loyaltyDiscount) * 100) / 100 : 0;
+  const nothingToPay = summary?.giftCard != null && summary.amountDue === 0;
+  // Totals from before the last change can't be ordered on: wait for the new ones.
+  const settled = addressSettled && !quote.isPlaceholderData && !delivery.options.isPlaceholderData;
+  const accepted = summary && summary.itemCount > 0 && !couponError && !summary.shippingError && !summary.giftCardError;
+  const ready = Boolean(shippingId && paymentId && accepted && settled);
 
   const submit = () => {
     setTouched(true);
@@ -161,62 +173,39 @@ export default function GuestCheckoutScreen() {
           <TextField label={t("addresses.country")} value={form.country} onChangeText={set("country")} autoComplete="country" textContentType="countryName" error={shown("country")} maxLength={56} />
         </View>
 
-        {/* Delivery */}
-        <Group title={t("checkout.delivery")}>
-          {config.data.shippingMethods.length === 0 ? (
-            <Text tone="muted" style={{ padding: spacing.lg }}>
-              {t("checkout.noDelivery")}
+        <DeliverySection delivery={delivery} hint={country && city ? t("checkout.deliveryForAddress") : t("checkout.deliveryNoAddress")} />
+
+        {/* Payment. The server still wants a method when a gift card covers everything, but there is nothing to choose. */}
+        {nothingToPay ? (
+          <InlineNotice tone="accent" message={t("checkout.nothingToPay")} />
+        ) : (
+          <>
+            <Group title={t("checkout.payment")}>
+              {paymentMethods.map((method, index) => (
+                <Option key={method.id} first={index === 0} selected={paymentId === method.id} onPress={() => setPaymentId(method.id)} title={method.name} subtitle={method.description ?? undefined} />
+              ))}
+            </Group>
+            <Text variant="footnote" tone="subtle" style={{ marginTop: -spacing.md }}>
+              {paysByCard ? t("payment.cardNote") : t("checkout.paymentNote")}
+              {paymentMethods.length < allPaymentMethods.length ? ` ${t("payment.cardOnlyInApp")}` : ""}
             </Text>
-          ) : (
-            config.data.shippingMethods.map((method, index) => {
-              const free = method.freeShippingThreshold !== null && summary !== undefined && summary.subtotal >= method.freeShippingThreshold;
-              const details = [
-                method.estimatedDays ? t.plural("checkout.days", method.estimatedDays) : null,
-                method.freeShippingThreshold ? t("checkout.freeOver", { amount: money(method.freeShippingThreshold) }) : null,
-                method.description,
-              ].filter(Boolean);
-              return (
-                <Option
-                  key={method.id}
-                  first={index === 0}
-                  selected={shippingId === method.id}
-                  onPress={() => setShippingId(method.id)}
-                  title={method.name}
-                  subtitle={details.join(" · ") || undefined}
-                  value={free || method.price === 0 ? t("common.free") : money(method.price)}
-                />
-              );
-            })
-          )}
-        </Group>
+          </>
+        )}
 
-        {/* Payment */}
-        <Group title={t("checkout.payment")}>
-          {paymentMethods.map((method, index) => (
-            <Option key={method.id} first={index === 0} selected={paymentId === method.id} onPress={() => setPaymentId(method.id)} title={method.name} subtitle={method.description ?? undefined} />
-          ))}
-        </Group>
-        <Text variant="footnote" tone="subtle" style={{ marginTop: -spacing.md }}>
-          {paysByCard ? t("payment.cardNote") : t("checkout.paymentNote")}
-          {paymentMethods.length < allPaymentMethods.length ? ` ${t("payment.cardOnlyInApp")}` : ""}
-        </Text>
-
-        {/* Coupon */}
-        <View style={{ gap: spacing.sm }}>
-          <Text variant="overline" tone="muted">
-            {t("checkout.promoCode")}
-          </Text>
-          {coupon && !couponError ? (
-            <InlineNotice tone="accent" message={summary?.discountTotal ? t("checkout.couponAppliedSaving", { code: coupon, amount: money(summary.discountTotal) }) : t("checkout.couponApplied", { code: coupon })} actionLabel={t("common.remove")} onPress={() => (setCoupon(undefined), setCouponInput(""), pendingCoupon.clear())} />
-          ) : (
-            <View style={{ flexDirection: "row", gap: spacing.sm, alignItems: "flex-start" }}>
-              <View style={{ flex: 1 }}>
-                <TextField value={couponInput} onChangeText={setCouponInput} placeholder={t("checkout.enterCode")} autoCapitalize="characters" autoCorrect={false} error={couponError} />
-              </View>
-              <Button title={t("common.apply")} variant="secondary" disabled={!couponInput.trim()} loading={quote.isFetching && Boolean(coupon)} onPress={() => setCoupon(couponInput.trim().toUpperCase())} style={{ height: 50 }} />
-            </View>
-          )}
-        </View>
+        <ApplyField
+          title={t("checkout.promoCode")}
+          placeholder={t("checkout.enterCode")}
+          initial={coupon}
+          applied={Boolean(coupon)}
+          appliedMessage={couponSaving > 0 ? t("checkout.couponAppliedSaving", { code: coupon ?? "", amount: money(couponSaving) }) : t("checkout.couponApplied", { code: coupon ?? "" })}
+          error={couponError}
+          loading={quote.isFetching}
+          clean={(text) => text.trim().toUpperCase()}
+          onApply={setCoupon}
+          onRemove={() => (setCoupon(undefined), pendingCoupon.clear())}
+          inputProps={{ autoCapitalize: "characters" }}
+        />
+        <GiftCardField code={giftCard} summary={summary} loading={quote.isFetching} onChange={setGiftCard} />
 
         <TextField label={t("checkout.noteLabel")} value={note} onChangeText={setNote} placeholder={t("checkout.notePlaceholder")} multiline maxLength={1000} style={{ minHeight: 70, textAlignVertical: "top" }} />
 
@@ -250,17 +239,15 @@ export default function GuestCheckoutScreen() {
         style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: screenPadding, paddingBottom: insets.bottom + spacing.md, gap: spacing.xs, backgroundColor: colors.surface, boxShadow: shadows.bar, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl }}
       >
         {summary ? (
-          <>
-            <SummaryLine label={t("common.subtotal")} value={money(summary.subtotal)} />
-            {summary.discountTotal > 0 ? <SummaryLine label={t("common.discount")} value={`−${money(summary.discountTotal)}`} tone="success" /> : null}
-            <SummaryLine label={t("common.shipping")} value={summary.shippingTotal === 0 ? t("common.free") : money(summary.shippingTotal)} />
-            {summary.taxTotal > 0 ? <SummaryLine label={t("common.tax")} value={money(summary.taxTotal)} /> : null}
-            <View style={{ height: spacing.xs }} />
-            <SummaryLine label={t("common.total")} value={money(summary.total)} strong />
-          </>
+          <Totals summary={summary} />
         ) : (
           <SummarySkeleton />
         )}
+        {quote.error ? (
+          <View style={{ marginTop: spacing.xs }}>
+            <InlineNotice message={errorMessage(quote.error)} actionLabel={t("common.retry")} onPress={() => void quote.refetch()} />
+          </View>
+        ) : null}
         {placeOrder.error ? (
           <View style={{ marginTop: spacing.xs }}>
             <InlineNotice message={errorMessage(placeOrder.error)} />

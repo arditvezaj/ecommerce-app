@@ -29,14 +29,16 @@ export function Group({ title, children, action }: { title: string; children: Re
 }
 
 /** One radio row inside a Group. */
-export function Option({ title, subtitle, value, selected, onPress, first }: { title: string; subtitle?: string; value?: string; selected: boolean; onPress: () => void; first?: boolean }) {
+export function Option({ title, subtitle, value, selected, onPress, first, disabled }: { title: string; subtitle?: string; value?: string; selected: boolean; onPress: () => void; first?: boolean; disabled?: boolean }) {
   const { colors } = useTheme();
   return (
     <Pressable
       accessibilityRole="radio"
-      accessibilityState={{ checked: selected }}
+      aria-checked={selected}
+      aria-disabled={!!disabled}
+      disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.lg, borderTopWidth: first ? 0 : 0.5, borderTopColor: colors.border, backgroundColor: pressed ? colors.overlay : "transparent" })}
+      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.lg, borderTopWidth: first ? 0 : 0.5, borderTopColor: colors.border, backgroundColor: pressed ? colors.overlay : "transparent", opacity: disabled ? 0.5 : 1 })}
     >
       <Ionicons name={selected ? "radio-button-on" : "radio-button-off"} size={22} color={selected ? colors.text : colors.textSubtle} />
       <View style={{ flex: 1, gap: 2 }}>
