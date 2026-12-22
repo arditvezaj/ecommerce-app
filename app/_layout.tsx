@@ -32,6 +32,9 @@ const queryClient = new QueryClient({
   },
 });
 
+// Opening a link straight to a modal (say, staff sign-in) puts the shop beneath it, so it shows as a modal and can be closed.
+export const unstable_settings = { anchor: "(tabs)" };
+
 export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
@@ -175,8 +178,8 @@ function Navigation() {
           <Stack.Screen name="verify-email" options={{ title: "" }} />
           <Stack.Screen name="staff/sign-in" options={{ title: "", presentation: "modal" }} />
         </Stack.Protected>
-        {/* Staff mode: only while signed in. Signing in drops the shop from history, so there's nothing to go back to. */}
-        <Stack.Protected guard={staffSignedIn} redirectTo="staff/sign-in">
+        {/* Staff mode: only while signed in. Signing in drops the shop from history, so there's nothing to go back to; signing out (or an expired session) returns to the shop. */}
+        <Stack.Protected guard={staffSignedIn} redirectTo="(tabs)">
           <Stack.Screen name="staff/(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="staff/order/[id]" options={{ title: t("staff.tabOrders") }} />
           <Stack.Screen name="staff/order/[id]/ship" options={{ title: t("staff.addParcel"), presentation: "modal" }} />
