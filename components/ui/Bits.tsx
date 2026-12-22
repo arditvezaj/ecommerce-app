@@ -127,10 +127,32 @@ const statusTone: Record<string, "accent" | "warning" | "danger" | "muted" | "su
   // Card payment events in an order's timeline.
   paid: "success",
   payment_failed: "danger",
+  partially_refunded: "muted",
+  partially_shipped: "accent",
+  shipment_failed: "danger",
+  edited: "muted",
+  dispute: "danger",
+  return_requested: "warning",
+  return_approved: "accent",
+  return_rejected: "danger",
+  return_received: "accent",
+  return_refunded: "muted",
+  return_cancelled: "muted",
+  ticket_open: "warning",
+  ticket_waiting_customer: "accent",
+  ticket_closed: "muted",
+  po_draft: "muted",
+  po_ordered: "accent",
+  po_partially_received: "warning",
+  po_received: "success",
+  po_cancelled: "danger",
+  count_open: "accent",
+  count_completed: "success",
+  count_cancelled: "muted",
 };
 
-/** Labels for the status values the API sends (orders and reviews). */
-const statusLabel: Record<string, TranslationKey> = {
+/** Labels for the status values the API sends (orders, their timeline, and reviews). */
+export const statusLabel: Record<string, TranslationKey> = {
   pending: "ui.statusPending",
   processing: "ui.statusProcessing",
   shipped: "ui.statusShipped",
@@ -141,6 +163,39 @@ const statusLabel: Record<string, TranslationKey> = {
   rejected: "ui.statusRejected",
   paid: "payment.paidTitle",
   payment_failed: "payment.failedTitle",
+  partially_refunded: "ui.statusPartiallyRefunded",
+  partially_shipped: "ui.statusPartiallyShipped",
+  shipment_failed: "ui.statusShipmentFailed",
+  edited: "ui.statusEdited",
+  dispute: "ui.statusDisputed",
+  return_requested: "ui.statusReturnRequested",
+  return_approved: "ui.statusReturnApproved",
+  return_rejected: "ui.statusReturnRejected",
+  return_received: "ui.statusReturnReceived",
+  return_refunded: "ui.statusReturnRefunded",
+  return_cancelled: "ui.statusReturnCancelled",
+  // Support conversations, with the "ticket_" prefix added by the screens.
+  ticket_open: "support.status_open",
+  ticket_waiting_customer: "support.status_answered",
+  ticket_closed: "support.status_closed",
+  // Staff mode: supplier orders ("po_") and stock counts ("count_").
+  po_draft: "staff.po_draft",
+  po_ordered: "staff.po_ordered",
+  po_partially_received: "staff.po_partially_received",
+  po_received: "staff.po_received",
+  po_cancelled: "staff.po_cancelled",
+  count_open: "staff.count_open",
+  count_completed: "staff.count_completed",
+  count_cancelled: "staff.count_cancelled",
+};
+
+/** Labels for `paymentStatus`, shared by the shop's and the staff's order screens. */
+export const paymentLabel: Record<string, TranslationKey> = {
+  pending: "orders.payment_pending",
+  paid: "orders.payment_paid",
+  failed: "orders.payment_failed",
+  refunded: "orders.payment_refunded",
+  partially_refunded: "orders.payment_partially_refunded",
 };
 
 export function StatusBadge({ status }: { status: string }) {
@@ -308,46 +363,46 @@ export function Row({
 }) {
   const { colors } = useTheme();
   const tint = destructive ? colors.danger : colors.text;
-  return (
-    <Pressable
-      accessibilityRole={onPress ? "button" : undefined}
-      disabled={!onPress}
-      onPress={onPress}
-      style={({ pressed }) => ({ backgroundColor: pressed ? colors.overlay : "transparent" })}
-    >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md, paddingHorizontal: spacing.lg, minHeight: 54 }}>
-        {icon ? <Ionicons name={icon} size={20} color={tint} /> : null}
-        <View
-          style={{
-            flex: 1,
-            flexDirection: "row",
-            alignItems: "center",
-            gap: spacing.sm,
-            alignSelf: "stretch",
-            paddingVertical: spacing.md,
-            borderTopWidth: first ? 0 : 0.5,
-            borderTopColor: colors.border,
-          }}
-        >
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text variant="body" style={{ color: tint }}>
-              {title}
-            </Text>
-            {subtitle ? (
-              <Text variant="footnote" tone="muted">
-                {subtitle}
-              </Text>
-            ) : null}
-          </View>
-          {value ? (
-            <Text variant="subhead" tone="muted">
-              {value}
+  const content = (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md, paddingHorizontal: spacing.lg, minHeight: 54 }}>
+      {icon ? <Ionicons name={icon} size={20} color={tint} /> : null}
+      <View
+        style={{
+          flex: 1,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: spacing.sm,
+          alignSelf: "stretch",
+          paddingVertical: spacing.md,
+          borderTopWidth: first ? 0 : 0.5,
+          borderTopColor: colors.border,
+        }}
+      >
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text variant="body" style={{ color: tint }}>
+            {title}
+          </Text>
+          {subtitle ? (
+            <Text variant="footnote" tone="muted">
+              {subtitle}
             </Text>
           ) : null}
-          {trailing}
-          {onPress && !destructive ? <Ionicons name="chevron-forward" size={16} color={colors.textSubtle} /> : null}
         </View>
+        {value ? (
+          <Text variant="subhead" tone="muted">
+            {value}
+          </Text>
+        ) : null}
+        {trailing}
+        {onPress && !destructive ? <Ionicons name="chevron-forward" size={16} color={colors.textSubtle} /> : null}
       </View>
+    </View>
+  );
+  // Without its own action it stays a plain view: a disabled button would hide a switch or button in `trailing` from screen readers.
+  if (!onPress) return content;
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ backgroundColor: pressed ? colors.overlay : "transparent" })}>
+      {content}
     </Pressable>
   );
 }

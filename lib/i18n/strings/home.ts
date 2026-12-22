@@ -13,6 +13,7 @@ export default defineStrings({
     storeLogo: "Store logo",
     categoryLabel_one: "{name}, {count} product",
     categoryLabel_other: "{name}, {count} products",
+    recentlyViewed: "Recently viewed",
   },
   sq: {
     greeting: "Përshëndetje, {name}",
@@ -25,6 +26,7 @@ export default defineStrings({
     storeLogo: "Logoja e dyqanit",
     categoryLabel_one: "{name}, {count} produkt",
     categoryLabel_other: "{name}, {count} produkte",
+    recentlyViewed: "Të shikuara së fundmi",
   },
   sr: {
     greeting: "Zdravo, {name}",
@@ -38,6 +40,7 @@ export default defineStrings({
     categoryLabel_one: "{name}, {count} proizvod",
     categoryLabel_few: "{name}, {count} proizvoda",
     categoryLabel_other: "{name}, {count} proizvoda",
+    recentlyViewed: "Nedavno gledano",
   },
   de: {
     greeting: "Hallo, {name}",
@@ -50,5 +53,6 @@ export default defineStrings({
     storeLogo: "Shop-Logo",
     categoryLabel_one: "{name}, {count} Produkt",
     categoryLabel_other: "{name}, {count} Produkte",
+    recentlyViewed: "Zuletzt angesehen",
   },
 });

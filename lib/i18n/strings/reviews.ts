@@ -24,6 +24,7 @@ export default defineStrings({
     moderationNote: "Reviews are checked by our team before they’re published.",
     thanksTitle: "Thanks for your review",
     thanksMessage: "It will appear on the product once it's approved.",
+    storeReply: "Answer from the store",
   },
   sq: {
     count_one: "{count} vlerësim",
@@ -47,6 +48,7 @@ export default defineStrings({
     moderationNote: "Vlerësimet kontrollohen nga ekipi ynë para se të publikohen.",
     thanksTitle: "Faleminderit për vlerësimin",
     thanksMessage: "Do të shfaqet te produkti pasi të miratohet.",
+    storeReply: "Përgjigje nga dyqani",
   },
   sr: {
     count_one: "{count} recenzija",
@@ -72,6 +74,7 @@ export default defineStrings({
     moderationNote: "Naš tim proverava recenzije pre objavljivanja.",
     thanksTitle: "Hvala na recenziji",
     thanksMessage: "Pojaviće se na proizvodu kada bude odobrena.",
+    storeReply: "Odgovor prodavnice",
   },
   de: {
     count_one: "{count} Bewertung",
@@ -95,5 +98,6 @@ export default defineStrings({
     moderationNote: "Bewertungen werden von unserem Team geprüft, bevor sie veröffentlicht werden.",
     thanksTitle: "Danke für deine Bewertung",
     thanksMessage: "Sie erscheint beim Produkt, sobald sie freigegeben ist.",
+    storeReply: "Antwort des Shops",
   },
 });

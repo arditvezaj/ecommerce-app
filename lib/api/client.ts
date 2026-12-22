@@ -30,11 +30,12 @@ export class ApiError extends Error {
  * - Network failures (status 0) already carry a translated message.
  * - 4xx responses carry the server's own message and issues (validation, not found…),
  *   which the API translates into the language we send as Accept-Language (sq, en, de, sr).
- * - 5xx responses and JS errors carry raw, usually English text ("Internal Server Error",
+ * - 5xx responses with an `errorKey` (a refund Stripe refused, payments being down) are translated too.
+ * - Other 5xx responses and JS errors carry raw, usually English text ("Internal Server Error",
  *   "Cannot read property…"), so they get the translated fallback instead.
  */
 export const errorMessage = (error: unknown, fallback = translate("common.somethingWentWrong")) => {
-  if (error instanceof ApiError && error.status < 500) return error.details || fallback;
+  if (error instanceof ApiError && (error.status < 500 || error.errorKey)) return error.details || fallback;
   return fallback;
 };
 
@@ -47,7 +48,12 @@ export interface RequestOptions {
   /** Send the session's bearer token (default true when signed in). */
   auth?: boolean;
   signal?: AbortSignal;
+  /** "bytes" returns the body as an ArrayBuffer (PDF downloads); errors are still read as JSON. */
+  as?: "json" | "bytes";
 }
+
+/** The request never got an answer, or the server had a problem: worth trying again, and no reason to sign out. */
+export const isTemporary = (error: unknown) => error instanceof ApiError && (error.status === 0 || error.status === 429 || error.status >= 500);
 
 function buildUrl(path: string, query?: RequestOptions["query"]) {
   const params = Object.entries(query ?? {})
@@ -118,6 +124,8 @@ export function createApiClient({ tokensKey, refreshPath }: { tokensKey: string;
           // Offline: keep the session and let the request fail as a network error.
           return null;
         }
+        // The server is down or busy, not refusing the token: keep the session.
+        if (response.status === 429 || response.status >= 500) return null;
         if (!response.ok) {
           await session.set(null);
           sessionExpiredHandler?.();
@@ -136,13 +144,13 @@ export function createApiClient({ tokensKey, refreshPath }: { tokensKey: string;
   const expiresSoon = (t: Tokens) => new Date(t.accessTokenExpiresAt).getTime() - Date.now() < REFRESH_MARGIN_MS;
 
   async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-    const { method = "GET", body, query, auth = true, signal } = options;
+    const { method = "GET", body, query, auth = true, signal, as = "json" } = options;
     const useAuth = auth && tokens !== null;
     if (useAuth && tokens && expiresSoon(tokens)) await refreshTokens();
 
     const isForm = typeof FormData !== "undefined" && body instanceof FormData;
     const send = () => {
-      const headers: Record<string, string> = { Accept: "application/json", "Accept-Language": currentLanguage() };
+      const headers: Record<string, string> = { Accept: as === "bytes" ? "*/*" : "application/json", "Accept-Language": currentLanguage() };
       if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
       if (useAuth && tokens) headers.Authorization = `Bearer ${tokens.accessToken}`;
       return fetch(buildUrl(path, query), {
@@ -164,6 +172,7 @@ export function createApiClient({ tokensKey, refreshPath }: { tokensKey: string;
       throw new ApiError(translate("common.networkError"), 0, "NETWORK_ERROR");
     }
 
+    if (as === "bytes" && response.ok) return (await response.arrayBuffer()) as T;
     const text = await response.text();
     const data = text ? safeJson(text) : undefined;
     if (!response.ok) {

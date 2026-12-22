@@ -20,6 +20,13 @@ export interface Customer {
   status: string;
   /** False until the customer confirms their email. Undefined on servers without verification: treat as verified. */
   emailVerified?: boolean;
+  /** False for Google/Apple accounts: deleting the account then needs a fresh ID token. */
+  hasPassword?: boolean;
+  /** Agreed to receive offers. */
+  marketingOptIn?: boolean;
+  loyaltyPoints?: number;
+  /** Version of the terms last accepted; ask again when the page has a newer one. */
+  termsVersion?: number | null;
   createdAt: string;
 }
 
@@ -27,6 +34,34 @@ export interface AuthResponse {
   customer: Customer;
   tokens: Tokens;
 }
+
+/** What a new customer agrees to, and who invited them. Applied only when the account is created. */
+export interface SignUpConsent {
+  /** Version of the "terms" page they accepted. */
+  termsVersion?: number;
+  /** Agreed to offers; the box must start unticked. */
+  marketingOptIn?: boolean;
+  referralCode?: string;
+}
+
+export interface RegisterInput extends SignUpConsent {
+  name: string;
+  email: string;
+  password: string;
+  phone?: string;
+}
+
+export type SocialProvider = "google" | "apple";
+
+/** An ID token fresh from Google or Apple, with the raw nonce its hash was made from. */
+export interface SocialToken {
+  provider: SocialProvider;
+  idToken: string;
+  nonce: string;
+}
+
+/** Apple gives the name to the app only, and only the first time. */
+export type SocialLoginInput = SocialToken & SignUpConsent & { name?: string };
 
 /** Reset with the 6-digit code from the email (plus the email), or with the token from its link. */
 export type ResetPasswordInput = ({ email: string; code: string } | { token: string }) & { newPassword: string };
@@ -61,6 +96,12 @@ export interface StoreConfig {
   paymentMethods: PaymentMethod[];
   /** Null when card payment is off on the server. */
   stripePublishableKey?: string | null;
+  /** Days after delivery in which items can be sent back. */
+  returnWindowDays?: number;
+  /** Null when the loyalty programme is off. */
+  loyalty?: { pointsPerUnit: number; pointValue: number; referralPoints: number } | null;
+  /** Which sign-in buttons to show. */
+  socialLogin?: { google: boolean; apple: boolean };
 }
 
 /** Home-screen banner: deal, seasonal sale, giveaway… */
@@ -164,10 +205,41 @@ export interface ProductQuery {
   featured?: boolean;
   inStock?: boolean;
   onSale?: boolean;
+  size?: string;
+  color?: string;
+  minRating?: number;
   sortField?: ProductSort;
   sortDirection?: "asc" | "desc";
   page?: number;
   pageSize?: number;
+}
+
+/** Matches while typing in search. */
+export interface SearchSuggestions {
+  products: { id: string; name: string; slug: string; thumbnailUrl: string | null; price: number }[];
+  categories: { id: string; name: string; slug: string }[];
+  brands: { id: string; name: string; slug: string; logoUrl: string | null }[];
+}
+
+/** Values the size, color and price filters can take, for the whole shop or one category. */
+export interface ProductFacets {
+  sizes: string[];
+  colors: string[];
+  minPrice: number | null;
+  maxPrice: number | null;
+}
+
+export type AlertType = "back_in_stock" | "price_drop";
+
+/** "Tell me when back" / "Tell me when cheaper". */
+export interface StockAlert {
+  id: string;
+  type: AlertType;
+  productId: string;
+  variantId: string | null;
+  variantName: string | null;
+  createdAt: string;
+  product: Product | null;
 }
 
 export interface Review {
@@ -177,6 +249,9 @@ export interface Review {
   rating: number;
   title: string | null;
   comment: string;
+  images: string[];
+  /** The store's public answer. */
+  reply: { body: string; repliedAt: string | null } | null;
   createdAt: string;
 }
 
@@ -218,6 +293,15 @@ export interface CartSummary {
   couponError?: string;
   shippingMethod: { id: string; name: string; price: number } | null;
   shippingError?: string;
+  loyaltyPointsUsed: number;
+  /** Already part of `discountTotal`. */
+  loyaltyDiscount: number;
+  loyaltyError?: string;
+  /** The gift card and how much of it this order uses. */
+  giftCard: { id: string; last4: string; amount: number } | null;
+  giftCardError?: string;
+  /** What is left to pay in money: `total` minus the gift card. */
+  amountDue: number;
 }
 
 export interface Cart {
@@ -261,6 +345,33 @@ export type AddressInput = Omit<Address, "id" | "isDefault" | "label" | "phone" 
   isDefault?: boolean;
 };
 
+/** Payment states the API sends; unknown ones are shown as they come. */
+export type PaymentStatus = "pending" | "paid" | "failed" | "refunded" | "partially_refunded" | (string & {});
+
+export interface OrderRefund {
+  id: string;
+  /** Card or cash plus gift card. */
+  amount: number;
+  giftCardAmount: number;
+  /** The credit note PDF exists once this is set. */
+  creditNoteNumber: string | null;
+  completedAt: string | null;
+}
+
+export type ReturnStatus = "requested" | "approved" | "rejected" | "received" | "refunded" | "cancelled";
+
+/** One parcel. An order can go out in several. */
+export interface OrderShipment {
+  id: string;
+  carrier: string | null;
+  trackingNumber: string | null;
+  trackingUrl: string | null;
+  status: "shipped" | "delivered" | "failed";
+  shippedAt: string;
+  deliveredAt: string | null;
+  items: { orderItemId: string; quantity: number }[];
+}
+
 export type OrderStatus = "pending" | "processing" | "shipped" | "delivered" | "cancelled" | "refunded";
 
 export interface OrderItem {
@@ -290,7 +401,7 @@ export interface Order {
   id: string;
   orderNumber: string;
   status: OrderStatus;
-  paymentStatus: string;
+  paymentStatus: PaymentStatus;
   fulfillmentStatus: string;
   items: OrderItem[];
   subtotal: number;
@@ -298,6 +409,19 @@ export interface Order {
   taxTotal: number;
   shippingTotal: number;
   total: number;
+  /** Paid with a gift card; `amountDue` is the rest, paid in money. */
+  giftCardTotal: number;
+  giftCardLast4: string | null;
+  amountDue: number;
+  loyaltyPointsUsed: number;
+  /** Already part of `discountTotal`. */
+  loyaltyDiscount: number;
+  refundedTotal: number;
+  refunds: OrderRefund[];
+  shipments: OrderShipment[];
+  /** Delivered, so a return may be possible; the eligibility endpoint says what can go back. */
+  canRequestReturn: boolean;
+  deliveredAt: string | null;
   shippingAddress: OrderAddress;
   couponCode: string | null;
   customerNote: string | null;
@@ -335,6 +459,8 @@ export interface CheckoutInput {
   shippingMethodId: string;
   paymentMethodId: string;
   couponCode?: string;
+  giftCardCode?: string;
+  loyaltyPoints?: number;
   note?: string;
 }
 
@@ -360,17 +486,155 @@ export interface GuestCheckoutInput {
   shippingMethodId: string;
   paymentMethodId: string;
   couponCode?: string;
+  giftCardCode?: string;
   note?: string;
 }
 
 /** A guest order, plus the secret that lets this device (and only it) see the order again. */
 export type GuestCheckoutResult = CheckoutResult & { accessToken: string };
 
-export interface CartQuoteInput {
-  items: CartItemInput[];
+/** What the totals depend on. Delivery prices and tax follow the address, so send it once known. */
+export interface QuoteOptions {
   couponCode?: string;
   shippingMethodId?: string;
+  country?: string;
+  city?: string;
+  giftCardCode?: string;
 }
+
+/** Signed-in customers can also pay with points. */
+export type CartQuery = QuoteOptions & { loyaltyPoints?: number };
+
+export interface CartQuoteInput extends QuoteOptions {
+  items: CartItemInput[];
+}
+
+export interface ShippingOptionsInput {
+  items: CartItemInput[];
+  country?: string;
+  city?: string;
+  /** Free-delivery coupons change the prices. */
+  couponCode?: string;
+}
+
+/** A delivery method priced for one cart and address. */
+export interface ShippingOption {
+  id: string;
+  name: string;
+  description: string | null;
+  estimatedDays: number | null;
+  /** False when it doesn't deliver to that address. */
+  available: boolean;
+  price: number;
+}
+
+export interface GiftCardBalance {
+  last4: string;
+  balance: number;
+  expiresAt: string | null;
+}
+
+/** "Order again" fills the cart and lists what it had to leave out. */
+export type ReorderResult = Cart & { skipped: { productId: string; variantId?: string | null; reason: string }[] };
+
+export type ReturnReason = "damaged" | "wrong_item" | "not_as_described" | "changed_mind" | "other";
+
+export interface ReturnEligibility {
+  canReturn: boolean;
+  returnUntil: string | null;
+  items: { orderItemId: string; name: string; returnableQuantity: number }[];
+}
+
+export interface ReturnInput {
+  items: { orderItemId: string; quantity: number }[];
+  reason: ReturnReason;
+  comment?: string;
+  /** Uploaded image URLs; signed-in customers only. */
+  photos?: string[];
+}
+
+export interface ReturnRequest {
+  id: string;
+  number: string;
+  orderId: string;
+  orderNumber: string;
+  status: ReturnStatus;
+  /** In the app's language. */
+  statusLabel: string;
+  reason: ReturnReason;
+  comment: string | null;
+  photos: string[];
+  /** The store's answer. */
+  staffNote: string | null;
+  items: { orderItemId: string; productId: string | null; name: string; sku: string; quantity: number }[];
+  refundedAmount: number;
+  canCancel: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Loyalty {
+  enabled: boolean;
+  points: number;
+  /** Money value of one point. */
+  pointValue: number;
+  /** Money value of all points. */
+  value: number;
+  pointsPerUnit: number;
+  referralCode: string | null;
+  /** Points both sides get for a referral. 0 when referrals are off. */
+  referralPoints: number;
+  referrals: number;
+  history: {
+    id: string;
+    type: "earn" | "redeem" | "return" | "reverse" | "referral" | "adjust" | (string & {});
+    points: number;
+    note: string | null;
+    orderId: string | null;
+    createdAt: string;
+  }[];
+}
+
+export interface Faq {
+  id: string;
+  question: string;
+  answer: string;
+  topic: string | null;
+}
+
+/** Terms, privacy, returns policy… */
+export interface PageSummary {
+  slug: string;
+  title: string;
+  version: number;
+  updatedAt: string;
+}
+
+/** `body` is Markdown. */
+export type ContentPage = PageSummary & { body: string };
+
+export type TicketStatus = "open" | "waiting_customer" | "closed";
+
+export interface SupportTicket {
+  id: string;
+  number: string;
+  orderId: string | null;
+  subject: string;
+  status: TicketStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TicketMessage {
+  id: string;
+  body: string;
+  images: string[];
+  staffName: string | null;
+  fromStaff: boolean;
+  createdAt: string;
+}
+
+export type TicketDetail = SupportTicket & { messages: TicketMessage[] };
 
 export interface WishlistItem {
   id: string;
