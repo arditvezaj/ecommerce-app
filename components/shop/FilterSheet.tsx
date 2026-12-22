@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Chip } from "@/components/ui/Bits";
 import { Button } from "@/components/ui/Button";
+import { InlineNotice } from "@/components/ui/States";
 import { Text } from "@/components/ui/Text";
 import { KeyboardAvoider, keyboardScrollProps } from "@/components/ui/KeyboardAvoider";
 import { radius, screenPadding, shadows, spacing, typography } from "@/constants/theme";
@@ -14,7 +15,8 @@ import { useTheme } from "@/hooks/useTheme";
 import { api, queryKeys } from "@/lib/api/store";
 import type { Brand, Category } from "@/lib/api/types";
 import { useT } from "@/lib/i18n";
-import { EMPTY_FILTERS, PRICE_PRESETS, SORTS, toQuery, type ProductFilters } from "@/lib/productFilters";
+import { swatchColors } from "@/lib/optionSwatch";
+import { EMPTY_FILTERS, PRICE_PRESETS, RATINGS, SORTS, sortSizes, toQuery, type ProductFilters } from "@/lib/productFilters";
 
 /**
  * Full filter view for the Shop screen. Edits a draft; nothing changes on the
@@ -92,6 +94,15 @@ function SheetBody({
   });
   const total = count.data?.meta.totalItems;
 
+  // Sizes, colors and prices found in the chosen category. A choice made before switching category stays listed, so it can be undone.
+  const facets = useQuery({ queryKey: queryKeys.filters(draft.categorySlug), queryFn: () => api.catalog.filters(draft.categorySlug), placeholderData: keepPreviousData });
+  const withChosen = (values: string[] = [], chosen?: string) => (chosen && !values.includes(chosen) ? [...values, chosen] : values);
+  const sizes = sortSizes(withChosen(facets.data?.sizes, draft.size));
+  const colorNames = withChosen(facets.data?.colors, draft.color);
+  const cheapest = facets.data?.minPrice ?? 0;
+  const dearest = facets.data?.maxPrice || Infinity;
+  const presets = PRICE_PRESETS.filter((preset) => (draft.minPrice === preset.min && draft.maxPrice === preset.max) || ((preset.max ?? Infinity) >= cheapest && (preset.min ?? 0) <= dearest));
+
   const priceInvalid = draft.minPrice !== undefined && draft.maxPrice !== undefined && draft.minPrice > draft.maxPrice;
   const selectedParent = categories.find((item) => item.slug === draft.categorySlug || item.children?.some((child) => child.slug === draft.categorySlug));
 
@@ -151,7 +162,7 @@ function SheetBody({
 
           <FilterSection title={t("shop.price", { currency })}>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-              {PRICE_PRESETS.map((preset) => {
+              {presets.map((preset) => {
                 const selected = draft.minPrice === preset.min && draft.maxPrice === preset.max;
                 const label = t(preset.labelKey, { min: preset.min ?? "", max: preset.max ?? "" });
                 return <Chip key={label} label={label} selected={selected} onPress={() => (selected ? setPrice(undefined, undefined) : setPrice(preset.min, preset.max))} />;
@@ -161,7 +172,7 @@ function SheetBody({
               <PriceInput
                 label={t("shop.min")}
                 accessibilityLabel={t("shop.minPrice")}
-                placeholder={t("shop.anyPrice")}
+                placeholder={facets.data?.maxPrice ? String(Math.floor(cheapest)) : t("shop.anyPrice")}
                 value={minText}
                 onChange={(text) => (setMinText(text), update({ minPrice: parsePrice(text) }))}
               />
@@ -169,7 +180,7 @@ function SheetBody({
               <PriceInput
                 label={t("shop.max")}
                 accessibilityLabel={t("shop.maxPrice")}
-                placeholder={t("shop.anyPrice")}
+                placeholder={facets.data?.maxPrice ? String(Math.ceil(facets.data.maxPrice)) : t("shop.anyPrice")}
                 value={maxText}
                 onChange={(text) => (setMaxText(text), update({ maxPrice: parsePrice(text) }))}
               />
@@ -222,6 +233,34 @@ function SheetBody({
               </View>
             </FilterSection>
           ) : null}
+
+          {facets.error ? <InlineNotice message={t("shop.facetsFailed")} actionLabel={t("common.retry")} onPress={() => void facets.refetch()} /> : null}
+          {sizes.length > 0 ? (
+            <FilterSection title={t("shop.size")}>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+                {sizes.map((size) => (
+                  <Chip key={size} label={size} selected={draft.size === size} onPress={() => update({ size: draft.size === size ? undefined : size })} />
+                ))}
+              </View>
+            </FilterSection>
+          ) : null}
+          {colorNames.length > 0 ? (
+            <FilterSection title={t("shop.color")}>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+                {colorNames.map((color) => (
+                  <Chip key={color} label={color} swatch={swatchColors(color)} selected={draft.color === color} onPress={() => update({ color: draft.color === color ? undefined : color })} />
+                ))}
+              </View>
+            </FilterSection>
+          ) : null}
+
+          <FilterSection title={t("shop.rating")}>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+              {RATINGS.map((rating) => (
+                <Chip key={rating} icon="star" label={t("shop.ratingUp", { rating })} selected={draft.minRating === rating} onPress={() => update({ minRating: draft.minRating === rating ? undefined : rating })} />
+              ))}
+            </View>
+          </FilterSection>
 
           <FilterSection title={t("shop.availability")}>
             <View style={{ borderRadius: radius.lg, backgroundColor: colors.surface, overflow: "hidden" }}>

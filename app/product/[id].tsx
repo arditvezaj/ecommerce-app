@@ -1,12 +1,14 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
-import { AccessibilityInfo, Alert, FlatList, Keyboard, Platform, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
+import { AccessibilityInfo, Keyboard, Platform, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { ProductCard } from "@/components/product/ProductCard";
+import { AlertButtons } from "@/components/product/AlertButtons";
+import { ProductRow } from "@/components/product/ProductRow";
+import { ReviewExtras } from "@/components/reviews/ReviewExtras";
 import { Chip, Price, QuantityStepper, Stars } from "@/components/ui/Bits";
 import { Button, IconButton } from "@/components/ui/Button";
 import { KeyboardAvoider, keyboardScrollProps } from "@/components/ui/KeyboardAvoider";
@@ -19,6 +21,7 @@ import { useRefreshControl } from "@/hooks/useRefreshControl";
 import { useFormatDate } from "@/hooks/useStore";
 import { useTheme } from "@/hooks/useTheme";
 import { useWishlist } from "@/hooks/useWishlist";
+import { showAlert } from "@/lib/alert";
 import { errorMessage } from "@/lib/api/client";
 import { api, queryKeys } from "@/lib/api/store";
 import type { ProductDetail, ProductVariant } from "@/lib/api/types";
@@ -44,6 +47,18 @@ function optionGroups(variants: ProductVariant[]) {
 export default function ProductScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const product = useQuery({ queryKey: queryKeys.product(id), queryFn: () => api.catalog.product(id) });
+
+  // Goes into "Recently viewed", kept on the account. Nothing to tell the customer if it fails.
+  const signedIn = useAuth().status === "signedIn";
+  const queryClient = useQueryClient();
+  const viewedId = product.data?.id;
+  useEffect(() => {
+    if (!signedIn || !viewedId) return;
+    api.recentlyViewed.add(viewedId).then(
+      () => queryClient.invalidateQueries({ queryKey: queryKeys.recentlyViewed }),
+      () => undefined,
+    );
+  }, [signedIn, viewedId, queryClient]);
 
   if (product.data === undefined) {
     return product.error ? <ErrorState error={product.error} onRetry={() => product.refetch()} /> : <ProductDetailSkeleton />;
@@ -101,6 +116,7 @@ function ProductView({ product, onRefresh }: { product: ProductDetail; onRefresh
     queryKey: [...queryKeys.reviews(product.id), "preview"],
     queryFn: () => api.catalog.reviews(product.id, 1, 3),
   });
+  const boughtTogether = useQuery({ queryKey: queryKeys.boughtTogether(product.id), queryFn: () => api.catalog.boughtTogether(product.id), staleTime: 10 * 60_000 });
   // Price, stock and reviews change while the page is open; a pull brings them up to date.
   const refreshControl = useRefreshControl(() => Promise.all([onRefresh(), reviews.refetch()]));
 
@@ -143,7 +159,7 @@ function ProductView({ product, onRefresh }: { product: ProductDetail; onRefresh
       clearTimeout(addedTimer.current);
       addedTimer.current = setTimeout(() => setAdded(false), 2000);
     } catch (error) {
-      Alert.alert(t("product.addFailed"), errorMessage(error));
+      showAlert(t("product.addFailed"), errorMessage(error));
     } finally {
       setAdding(false);
     }
@@ -322,6 +338,8 @@ function ProductView({ product, onRefresh }: { product: ProductDetail; onRefresh
             </View>
           ) : null}
 
+          <AlertButtons productId={product.id} variantId={variant?.id ?? null} inStock={inStock} />
+
           {/* Description */}
           {product.description ? (
             <View style={{ gap: spacing.sm, paddingTop: spacing.sm, borderTopWidth: 0.5, borderTopColor: colors.border }}>
@@ -355,6 +373,7 @@ function ProductView({ product, onRefresh }: { product: ProductDetail; onRefresh
                     <Text variant="subhead" tone="muted" numberOfLines={4}>
                       {review.comment}
                     </Text>
+                    <ReviewExtras review={review} />
                     <Text variant="caption" tone="subtle">
                       {review.authorName}
                     </Text>
@@ -387,22 +406,8 @@ function ProductView({ product, onRefresh }: { product: ProductDetail; onRefresh
           </View>
         </View>
 
-        {/* Related */}
-        {product.relatedProducts.length > 0 ? (
-          <View style={{ gap: spacing.md, paddingTop: spacing.sm }}>
-            <Text variant="headline" style={{ paddingHorizontal: screenPadding }}>
-              {t("product.related")}
-            </Text>
-            <FlatList
-              horizontal
-              data={product.relatedProducts}
-              keyExtractor={(item) => item.id}
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ paddingHorizontal: screenPadding, gap: spacing.md }}
-              renderItem={({ item }) => <ProductCard product={item} width={160} />}
-            />
-          </View>
-        ) : null}
+        <ProductRow title={t("product.boughtTogether")} products={boughtTogether.data} />
+        <ProductRow title={t("product.related")} products={product.relatedProducts} />
       </ScrollView>
 
       {/* Sticky purchase bar */}

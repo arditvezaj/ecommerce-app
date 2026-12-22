@@ -20,6 +20,20 @@ export const PRICE_PRESETS = [
   { labelKey: "shop.priceOver", min: 250, max: undefined },
 ] as const satisfies readonly { labelKey: TranslationKey; min: number | undefined; max: number | undefined }[];
 
+/** "4 stars and up", highest first. */
+export const RATINGS = [4, 3, 2] as const;
+
+const SIZE_ORDER = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "2XL", "XXXL", "3XL", "4XL"];
+
+/** Letter sizes from small to large, then numbers and the rest in natural order. */
+export function sortSizes(sizes: string[]) {
+  const rank = (size: string) => {
+    const index = SIZE_ORDER.indexOf(size.toUpperCase());
+    return index < 0 ? SIZE_ORDER.length : index;
+  };
+  return [...sizes].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b, undefined, { numeric: true }));
+}
+
 /** Everything the Shop screen can filter on, besides the search text. */
 export interface ProductFilters {
   categorySlug?: string;
@@ -28,6 +42,10 @@ export interface ProductFilters {
   brandSlug?: string;
   minPrice?: number;
   maxPrice?: number;
+  /** Exact values from the server's filter list. */
+  size?: string;
+  color?: string;
+  minRating?: number;
   inStock: boolean;
   onSale: boolean;
   featured: boolean;
@@ -45,6 +63,9 @@ export function toQuery(filters: ProductFilters, search?: string): ProductQuery 
     brandSlug: filters.brandSlug,
     minPrice: filters.minPrice,
     maxPrice: filters.maxPrice,
+    size: filters.size,
+    color: filters.color,
+    minRating: filters.minRating,
     inStock: filters.inStock || undefined,
     onSale: filters.onSale || undefined,
     featured: filters.featured || undefined,
@@ -59,6 +80,9 @@ export function activeCount(filters: ProductFilters) {
     (filters.categorySlug ? 1 : 0) +
     (filters.brandIds.length || filters.brandSlug ? 1 : 0) +
     (filters.minPrice !== undefined || filters.maxPrice !== undefined ? 1 : 0) +
+    (filters.size ? 1 : 0) +
+    (filters.color ? 1 : 0) +
+    (filters.minRating ? 1 : 0) +
     (filters.inStock ? 1 : 0) +
     (filters.onSale ? 1 : 0) +
     (filters.featured ? 1 : 0)

@@ -2,11 +2,12 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
-import { ActionSheetIOS, ActivityIndicator, Alert, FlatList, Platform, Pressable, ScrollView, TextInput, useWindowDimensions, View } from "react-native";
+import { ActionSheetIOS, ActivityIndicator, FlatList, Platform, Pressable, ScrollView, TextInput, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ProductCard } from "@/components/product/ProductCard";
 import { FilterSheet } from "@/components/shop/FilterSheet";
+import { SearchSuggestions } from "@/components/shop/SearchSuggestions";
 import { Chip } from "@/components/ui/Bits";
 import { Button } from "@/components/ui/Button";
 import { ProductGridSkeleton } from "@/components/ui/Skeleton";
@@ -45,6 +46,10 @@ export default function SearchScreen() {
   const [search, setSearch] = useState(params.q ?? "");
   const [filters, setFilters] = useState<ProductFilters>(() => filtersFromParams(params));
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [suggesting, setSuggesting] = useState(false);
+  // Leaving the field hides the suggestions a moment later: on web it loses focus before a tap on one counts.
+  const blurTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(blurTimer.current), []);
 
   // Follow links from Home: adopt new params as they arrive.
   const paramsKey = `${params.category ?? ""}|${params.featured ?? ""}|${params.brand ?? ""}|${params.q ?? ""}`;
@@ -100,6 +105,15 @@ export default function SearchScreen() {
     router.setParams({ category: undefined, featured: undefined, brand: undefined, q: undefined, focus: undefined });
   };
 
+  /** A category or brand picked from the suggestions replaces the typed text. */
+  const openSuggestion = (patch: Partial<ProductFilters>) => {
+    setSuggesting(false);
+    setText("");
+    setSearch("");
+    setFilters((current) => ({ ...EMPTY_FILTERS, sortIndex: current.sortIndex, ...patch }));
+    inputRef.current?.blur();
+  };
+
   const chooseSort = () => {
     const labels = SORTS.map((option) => t(option.labelKey));
     if (Platform.OS === "ios") {
@@ -108,10 +122,8 @@ export default function SearchScreen() {
         (index) => index < labels.length && update({ sortIndex: index }),
       );
     } else {
-      Alert.alert(t("shop.sortBy"), undefined, [
-        ...labels.map((label, index) => ({ text: label, onPress: () => update({ sortIndex: index }) })),
-        { text: t("common.cancel"), style: "cancel" as const },
-      ]);
+      // Android dialogs fit three buttons and browsers two; the filter sheet starts with the full list.
+      setSheetOpen(true);
     }
   };
 
@@ -130,6 +142,9 @@ export default function SearchScreen() {
     filters.categorySlug ? { key: "category", label: categoryName ?? filters.categorySlug, clear: () => update({ categorySlug: undefined }) } : null,
     brandNames.length ? { key: "brand", label: brandNames.length > 2 ? t.plural("shop.brands", brandNames.length) : brandNames.join(", "), clear: () => update({ brandIds: [], brandSlug: undefined }) } : null,
     priceLabel ? { key: "price", label: priceLabel, clear: () => update({ minPrice: undefined, maxPrice: undefined }) } : null,
+    filters.size ? { key: "size", label: `${t("shop.size")}: ${filters.size}`, clear: () => update({ size: undefined }) } : null,
+    filters.color ? { key: "color", label: filters.color, clear: () => update({ color: undefined }) } : null,
+    filters.minRating ? { key: "rating", label: t("shop.ratingUp", { rating: filters.minRating }), clear: () => update({ minRating: undefined }) } : null,
     filters.featured ? { key: "featured", label: t("common.featured"), clear: () => update({ featured: false }) } : null,
   ].filter((chip) => chip !== null);
 
@@ -153,12 +168,16 @@ export default function SearchScreen() {
         <TextInput
           ref={inputRef}
           value={text}
-          onChangeText={setText}
+          onChangeText={(value) => (setText(value), setSuggesting(true))}
+          onFocus={() => clearTimeout(blurTimer.current)}
+          onBlur={() => {
+            blurTimer.current = setTimeout(() => setSuggesting(false), 200);
+          }}
           placeholder={t("shop.searchProducts")}
           placeholderTextColor={colors.textSubtle}
           returnKeyType="search"
           autoCorrect={false}
-          onSubmitEditing={() => setSearch(text.trim())}
+          onSubmitEditing={() => (setSearch(text.trim()), setSuggesting(false))}
           style={[typography.body, { flex: 1, color: colors.text }]}
           accessibilityLabel={t("shop.searchProducts")}
         />
@@ -168,6 +187,15 @@ export default function SearchScreen() {
           </Pressable>
         ) : null}
       </View>
+
+      {suggesting && text.trim() ? (
+        <SearchSuggestions
+          search={search}
+          onCategory={(categorySlug) => openSuggestion({ categorySlug })}
+          onBrand={(brandSlug) => openSuggestion({ brandSlug })}
+          onClose={() => setSuggesting(false)}
+        />
+      ) : null}
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: screenPadding, gap: spacing.sm }}>
         <Chip label={filterCount ? t("shop.filtersCount", { count: filterCount }) : t("shop.filters")} icon="options-outline" selected={filterCount > 0} onPress={() => setSheetOpen(true)} />

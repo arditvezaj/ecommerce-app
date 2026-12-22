@@ -8,6 +8,7 @@ import { Image } from "expo-image";
 
 import { PromoCarousel } from "@/components/home/PromoCarousel";
 import { ProductCard } from "@/components/product/ProductCard";
+import { ProductRow } from "@/components/product/ProductRow";
 import { IconButton } from "@/components/ui/Button";
 import { RemoteImage } from "@/components/ui/RemoteImage";
 import { Bone, CategoryRowSkeleton, ProductGridSkeleton, ProductRowSkeleton, PromoSkeleton, SectionHeaderSkeleton, SkeletonPulse } from "@/components/ui/Skeleton";
@@ -29,15 +30,17 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
-  const { customer } = useAuth();
+  const { customer, status } = useAuth();
+  const signedIn = status === "signedIn";
   const config = useStoreConfig();
   const { t, language } = useI18n();
   const promotions = useQuery({ queryKey: queryKeys.promotions(language), queryFn: () => api.catalog.promotions(language) });
   const categories = useQuery({ queryKey: queryKeys.categories, queryFn: api.catalog.categories });
   const featured = useQuery({ queryKey: queryKeys.products(FEATURED), queryFn: () => api.catalog.products(FEATURED) });
   const newest = useQuery({ queryKey: queryKeys.products(NEWEST), queryFn: () => api.catalog.products(NEWEST) });
+  const recent = useQuery({ queryKey: queryKeys.recentlyViewed, queryFn: api.recentlyViewed.list, enabled: signedIn });
 
-  const refresh = () => Promise.all([config.refetch(), promotions.refetch(), categories.refetch(), featured.refetch(), newest.refetch()]);
+  const refresh = () => Promise.all([signedIn ? recent.refetch() : null, config.refetch(), promotions.refetch(), categories.refetch(), featured.refetch(), newest.refetch()]);
   const refreshControl = useRefreshControl(refresh);
 
   const cardWidth = Math.min(200, (width - screenPadding * 2 - spacing.md) / 2.2);
@@ -150,6 +153,8 @@ export default function HomeScreen() {
           />
         </View>
       ) : null}
+
+      <ProductRow large title={t("home.recentlyViewed")} products={signedIn ? recent.data : undefined} width={cardWidth} />
 
       {/* New arrivals */}
       <View style={{ gap: spacing.md }}>
