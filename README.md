@@ -1,5 +1,7 @@
 # Ecommerce Mobile
 
+[![CI](https://github.com/arditvezaj/ecommerce-app/actions/workflows/ci.yml/badge.svg)](https://github.com/arditvezaj/ecommerce-app/actions/workflows/ci.yml)
+
 The customer shopping app for an ecommerce platform, built with React Native, Expo and TypeScript. It is one part of a three-part system: this mobile app for shoppers, a Next.js admin dashboard for staff, and a NestJS REST API behind both.
 
 > **Status: early development.** The home screen layout (search, category filters and product cards) is built with placeholder data. The Profile tab is still the Expo starter screen. The app is not connected to the API yet.
