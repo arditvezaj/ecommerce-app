@@ -138,16 +138,19 @@ export default function AccountScreen() {
 
       <PreferencesSection />
 
-      {/* Managers, workers and interns; administrators use the web panel. A signed-in worker never sees the shop. */}
-      <Section>
-        <Row
-          first
-          icon="briefcase-outline"
-          title={t("staff.staffMode")}
-          subtitle={t("staff.staffModeSubtitle")}
-          onPress={() => router.push("/staff/sign-in")}
-        />
-      </Section>
+      {/* Managers, workers and interns; administrators use the web panel. A signed-in worker never sees the shop,
+          and a signed-in shopper doesn't see the way into staff mode. */}
+      {!signedIn ? (
+        <Section>
+          <Row
+            first
+            icon="briefcase-outline"
+            title={t("staff.staffMode")}
+            subtitle={t("staff.staffModeSubtitle")}
+            onPress={() => router.push("/staff/sign-in")}
+          />
+        </Section>
+      ) : null}
 
       <Section title={t("nav.sectionHelp")}>
         <Row

@@ -1,4 +1,3 @@
-import { router } from "expo-router";
 import { ScrollView, View } from "react-native";
 
 import { PreferencesSection } from "@/components/settings/PreferencesSection";
@@ -23,10 +22,9 @@ export default function StaffProfileScreen() {
       {
         text: t("common.signOut"),
         style: "destructive",
-        onPress: async () => {
-          await signOut();
-          router.replace("/account");
-        },
+        // The staff guard in app/_layout.tsx sends them back to the shop. Navigating here as well would
+        // replace the shop tabs while they're still mounting and leave their tab preloads unhandled.
+        onPress: () => void signOut(),
       },
     ]);
 
