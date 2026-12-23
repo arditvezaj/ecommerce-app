@@ -19,6 +19,12 @@ import { CartProvider } from "@/providers/CartProvider";
 import { StaffProvider, useStaff } from "@/providers/StaffProvider";
 
 void SplashScreen.preventAutoHideAsync();
+// Show pushes as a banner while the app is open too; without a handler iOS drops them silently.
+if (Platform.OS !== "web") {
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
+  });
+}
 // Restore the saved Light/Dark choice while the splash screen is still up.
 void appearance.load();
 
